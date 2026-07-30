@@ -395,6 +395,26 @@ function _drawStartMenuHover(x, y, w, h, targetId) {
   ctx.restore();
 }
 
+function _drawScreenButton(target, label, options = {}) {
+  const radius = options.radius || target.h / 2;
+  ctx.fillStyle = options.fill || "#ffd54f";
+  ctx.beginPath(); ctx.roundRect(target.x, target.y, target.w, target.h, radius); ctx.fill();
+
+  const hovered = startMenuHover === _startMenuTargetId(target);
+  ctx.strokeStyle = hovered
+    ? "rgba(255,255,255,0.94)"
+    : (options.stroke || "rgba(255,255,255,0.18)");
+  ctx.lineWidth = hovered ? 3 : (options.strokeWidth || 1);
+  ctx.beginPath();
+  ctx.roundRect(target.x+1.5, target.y+1.5, target.w-3, target.h-3, Math.max(1, radius-1.5));
+  ctx.stroke();
+
+  setFont(options.font || "bold 22px Arial");
+  ctx.fillStyle = options.text || "#1a1a2e";
+  ctx.textAlign = "center";
+  ctx.fillText(label, target.x+target.w/2, target.y+target.h/2+(options.baselineOffset || 8));
+}
+
 function drawStartScreen() {
   ctx.fillStyle = "#1a1a2e"; ctx.fillRect(0,0,WORLD.width,WORLD.height);
 
@@ -538,10 +558,7 @@ function _drawActCompleteContent() {
     ctx.fillText("Все четыре привычки уже выбраны", cx, 260);
     setFont("20px Arial"); ctx.fillStyle = "#b0bec5";
     ctx.fillText("Дальше решает только мастерство", cx, 304);
-    ctx.fillStyle = "#ffd54f";
-    ctx.beginPath(); ctx.roundRect(cx-190, 350, 380, 64, 32); ctx.fill();
-    setFont("bold 22px Arial"); ctx.fillStyle = "#1a1a2e";
-    ctx.fillText(IS_MOBILE ? "▶ ПРОДОЛЖИТЬ" : "▶ ПРОДОЛЖИТЬ · Enter", cx, 390);
+    _drawScreenButton(SCREEN_UI_LAYOUT.actContinue, "▶ ПРОДОЛЖИТЬ");
     return;
   }
 
@@ -554,9 +571,12 @@ function _drawActCompleteContent() {
   const startX = (WORLD.width - (cardW*3 + cardGap*2))/2;
   currentHabitChoices.forEach((habit, i) => {
     const x = startX + i*(cardW+cardGap), y = 270;
+    const target = SCREEN_UI_LAYOUT.actHabits[i];
+    const hovered = startMenuHover === _startMenuTargetId(target);
     ctx.fillStyle = "rgba(255,255,255,0.10)";
     ctx.beginPath(); ctx.roundRect(x,y,cardW,cardH,18); ctx.fill();
-    ctx.strokeStyle = "rgba(255,213,79,0.42)"; ctx.lineWidth = 2;
+    ctx.strokeStyle = hovered ? "rgba(255,255,255,0.90)" : "rgba(255,213,79,0.42)";
+    ctx.lineWidth = hovered ? 3 : 2;
     ctx.beginPath(); ctx.roundRect(x+1,y+1,cardW-2,cardH-2,18); ctx.stroke();
     setFont("32px Arial"); ctx.fillStyle = "#fff";
     ctx.fillText(habit.icon, x+cardW/2, y+48);
@@ -616,21 +636,13 @@ function _drawVictoryContent() {
 
   setFont("14px monospace"); ctx.fillStyle = "rgba(255,255,255,0.52)";
   ctx.fillText("Seed: "+globalSeed, cx, 444);
-  if (!IS_MOBILE) {
-    setFont("14px Arial");
-    ctx.fillText("R — повторить этот забег", cx, 476);
-  }
   if (score >= getRunRecord("campaign", difficulty).highScore && score > 0) {
     setFont("bold 20px Arial"); ctx.fillStyle = "#ffd54f";
     ctx.fillText("🏆 ЛУЧШИЙ РЕЗУЛЬТАТ ЭТОГО ФОРМАТА", cx, IS_MOBILE ? 486 : 516);
   }
 
-  if (!IS_MOBILE) {
-    ctx.fillStyle = "#ffd54f";
-    ctx.beginPath(); ctx.roundRect(cx-160, 540, 320, 50, 25); ctx.fill();
-    setFont("bold 22px Arial"); ctx.fillStyle = "#1a1a2e";
-    ctx.fillText("↩ В МЕНЮ · Enter", cx, 573);
-  }
+  _drawScreenButton(SCREEN_UI_LAYOUT.replay, "↻ ПОВТОРИТЬ", { font:"bold 20px Arial" });
+  _drawScreenButton(SCREEN_UI_LAYOUT.menu, "↩ В МЕНЮ", { font:"bold 20px Arial" });
 }
 
 // ===== ОВЕРЛЕЙ КОНЦА =====
@@ -676,8 +688,14 @@ function drawOverlay() {
       setFont("16px Arial");
       ctx.fillStyle = "rgba(255,255,255,0.58)";
       ctx.fillText(seen.length > 0 ? "Встречено: "+seen.join("  ·  ") : "Бонусы откроются на третьем экране", cx, cy + 98);
-      if (!IS_MOBILE) ctx.fillText("Q — выйти из обучения в меню", cx, cy + 128);
+      _drawScreenButton(SCREEN_UI_LAYOUT.pauseExitTutorial, "↩ В МЕНЮ", {
+        fill:"rgba(255,255,255,0.14)",
+        text:"#fff",
+        stroke:"rgba(255,255,255,0.35)",
+        font:"bold 20px Arial",
+      });
     }
+    _drawScreenButton(SCREEN_UI_LAYOUT.pauseResume, "▶ ПРОДОЛЖИТЬ");
     ctx.restore();
     return;
   }
@@ -714,8 +732,9 @@ function drawOverlay() {
 
     const secsLeft = Math.ceil(lifeLostTimer / 60);
     setFont("20px Arial"); ctx.fillStyle = "rgba(255,255,255,0.7)";
-    ctx.fillText("Продолжаем через " + secsLeft + "с...  (Enter — пропустить)", cx, cy + 80);
+    ctx.fillText("Продолжаем через " + secsLeft + "с...", cx, cy + 80);
 
+    _drawScreenButton(SCREEN_UI_LAYOUT.lifeLostContinue, "▶ ПРОДОЛЖИТЬ");
     ctx.restore();
     return;
   }
@@ -763,27 +782,15 @@ function drawOverlay() {
     ctx.fillText(getRunFailureTip(), cx, cy+98);
     setFont("14px monospace"); ctx.fillStyle = "rgba(255,255,255,0.48)";
     ctx.fillText("Seed: "+globalSeed, cx, cy+132);
-    if (!IS_MOBILE) {
-      setFont("14px Arial");
-      ctx.fillText("R — повторить этот забег", cx, cy+164);
-    }
   }
 
-  // На мобиле кнопку "В меню" рисует drawTouchControls()
-  if (!IS_MOBILE) {
-    const tutorialComplete = gameState === "tutorialComplete";
-    const buttonW = tutorialComplete ? 360 : 260;
-    const buttonH = tutorialComplete ? 60 : 52;
-    const buttonLabel = tutorialComplete ? "▶  ПРОДОЛЖИТЬ" : "↩  В меню  (Enter)";
-    const t = _now*0.003;
-    const sc = 1 + Math.sin(t)*0.04;
-    ctx.save(); ctx.translate(cx, tutorialComplete ? cy+95 : cy+218); ctx.scale(sc, sc);
-    ctx.fillStyle = "#ffd54f";
-    ctx.beginPath(); ctx.roundRect(-buttonW/2,-buttonH/2,buttonW,buttonH,buttonH/2); ctx.fill();
-    setFont(tutorialComplete ? "bold 24px Arial" : "bold 22px Arial");
-    ctx.fillStyle = "#1a1a2e";
-    ctx.fillText(buttonLabel, 0, tutorialComplete ? 8 : 8);
-    ctx.restore();
+  if (gameState === "tutorialComplete") {
+    _drawScreenButton(SCREEN_UI_LAYOUT.tutorialContinue, "▶ ПРОДОЛЖИТЬ", {
+      font:"bold 24px Arial",
+    });
+  } else {
+    _drawScreenButton(SCREEN_UI_LAYOUT.replay, "↻ ПОВТОРИТЬ", { font:"bold 20px Arial" });
+    _drawScreenButton(SCREEN_UI_LAYOUT.menu, "↩ В МЕНЮ", { font:"bold 20px Arial" });
   }
 
   ctx.restore();

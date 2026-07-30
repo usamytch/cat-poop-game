@@ -2,8 +2,8 @@
 // TOUCH — тесты мобильного управления
 // Проверяет:
 //   1. canvas доступен когда touch.js загружается (регрессия: canvas был в game.js)
-//   2. Карточки сложности тапаются без запуска игры (регрессия: BTN_ACTION перекрывал "Хаос")
-//   3. BTN_ACTION запускает игру / возвращает в меню
+//   2. Карточки сложности тапаются без запуска игры
+//   3. Общие Canvas-кнопки запускают игру и работают на оверлеях
 //   4. Джойстик обновляет keys{}
 //   5. Кнопка выстрела вызывает shootPoop()
 // ==========================================
@@ -177,7 +177,7 @@ describe('touch.js — карточки сложности на стартово
   });
 });
 
-describe('touch.js — кнопка BTN_ACTION (ИГРАТЬ / В меню)', () => {
+describe('touch.js — Canvas-кнопки меню и оверлеев', () => {
   let handlers;
 
   beforeEach(() => {
@@ -187,51 +187,72 @@ describe('touch.js — кнопка BTN_ACTION (ИГРАТЬ / В меню)', ()
     vm.runInThisContext('respawnPlayer = function() { respawnCalled_btn = true; }');
     vm.runInThisContext('resumeGame = function() { resumeCalled_btn = true; }');
     vm.runInThisContext('finishTutorialToMenu = function() { finishTutorialCalled_btn = true; }');
+    vm.runInThisContext('chooseActHabit = function(index) { chosenHabit_btn = index; }');
     globalThis.startGameCalled_btn = false;
     globalThis.respawnCalled_btn = false;
     globalThis.resumeCalled_btn = false;
     globalThis.finishTutorialCalled_btn = false;
+    globalThis.chosenHabit_btn = -1;
     handlers = loadTouchJS();
   });
 
-  it('тап по BTN_ACTION в gameState=start вызывает startGame()', () => {
+  it('тап по всей видимой кнопке ИГРАТЬ вызывает startGame()', () => {
     setGameVar('gameState', 'start');
-    // BTN_ACTION: cx=600, cy=560, r=50 → тап прямо в центр
-    touchStart(handlers['touchstart'], [makeTouch(600, 560)]);
+    touchStart(handlers['touchstart'], [makeTouch(470, 544)]);
     expect(globalThis.startGameCalled_btn).toBe(true);
   });
 
-  it('тап по BTN_ACTION в gameState=win переводит в start', () => {
+  it('тап по В МЕНЮ в gameState=win переводит в start', () => {
     setGameVar('gameState', 'win');
-    touchStart(handlers['touchstart'], [makeTouch(600, 560)]);
+    touchStart(handlers['touchstart'], [makeTouch(740, 567)]);
     expect(getGameVar('gameState')).toBe('start');
   });
 
-  it('тап по BTN_ACTION в gameState=caught переводит в start', () => {
+  it('тап по В МЕНЮ в gameState=caught переводит в start', () => {
     setGameVar('gameState', 'caught');
-    touchStart(handlers['touchstart'], [makeTouch(600, 560)]);
+    touchStart(handlers['touchstart'], [makeTouch(740, 567)]);
     expect(getGameVar('gameState')).toBe('start');
   });
 
-  it('тап по BTN_ACTION в gameState=lifeLost вызывает respawnPlayer()', () => {
+  it('тап по ПРОДОЛЖИТЬ в gameState=lifeLost вызывает respawnPlayer()', () => {
     setGameVar('gameState', 'lifeLost');
-    touchStart(handlers['touchstart'], [makeTouch(600, 560)]);
+    touchStart(handlers['touchstart'], [makeTouch(600, 508)]);
     expect(globalThis.respawnCalled_btn).toBe(true);
   });
 
-  it('тап по BTN_ACTION в gameState=paused вызывает resumeGame()', () => {
+  it('тап по ПРОДОЛЖИТЬ в gameState=paused вызывает resumeGame()', () => {
     setGameVar('gameState', 'paused');
-    touchStart(handlers['touchstart'], [makeTouch(600, 560)]);
+    touchStart(handlers['touchstart'], [makeTouch(600, 510)]);
     expect(globalThis.resumeCalled_btn).toBe(true);
   });
 
-  it('тап по BTN_ACTION после обучения подтверждает финал', () => {
+  it('тап по ПРОДОЛЖИТЬ после обучения подтверждает финал', () => {
     setGameVar('gameState', 'tutorialComplete');
     touchStart(handlers['touchstart'], [makeTouch(600, 445)]);
     expect(globalThis.finishTutorialCalled_btn).toBe(true);
   });
 
-  it('тап далеко от BTN_ACTION (y=400) не запускает игру', () => {
+  it('тап по ПОВТОРИТЬ на финале вызывает startGame()', () => {
+    setGameVar('gameState', 'win');
+    touchStart(handlers['touchstart'], [makeTouch(460, 567)]);
+    expect(globalThis.startGameCalled_btn).toBe(true);
+  });
+
+  it('тап по карточке привычки выбирает именно эту карточку', () => {
+    setGameVar('gameState', 'actComplete');
+    vm.runInThisContext('currentHabitChoices = RUN_HABITS.slice(0, 3);');
+    touchStart(handlers['touchstart'], [makeTouch(600, 382)]);
+    expect(globalThis.chosenHabit_btn).toBe(1);
+  });
+
+  it('тап по ПРОДОЛЖИТЬ без новых привычек вызывает переход к акту', () => {
+    setGameVar('gameState', 'actComplete');
+    vm.runInThisContext('currentHabitChoices = [];');
+    touchStart(handlers['touchstart'], [makeTouch(600, 382)]);
+    expect(globalThis.chosenHabit_btn).toBe(0);
+  });
+
+  it('тап вне кнопки ИГРАТЬ не запускает игру', () => {
     setGameVar('gameState', 'start');
     touchStart(handlers['touchstart'], [makeTouch(600, 400)]);
     expect(globalThis.startGameCalled_btn).toBe(false);
@@ -377,7 +398,7 @@ describe('touch.js — пауза обучения', () => {
   it('из паузы обучения можно выйти в меню отдельной кнопкой', () => {
     setGameVar('gameState', 'paused');
     vm.runInThisContext('tutorialState.active = true;');
-    touchStart(handlers['touchstart'], [makeTouch(600, 520)]);
+    touchStart(handlers['touchstart'], [makeTouch(600, 584)]);
     expect(globalThis.exitTutorialCalled_touch).toBe(true);
   });
 });

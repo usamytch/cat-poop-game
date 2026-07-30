@@ -38,12 +38,9 @@ if (IS_MOBILE) {
   // ===== КНОПКИ ДЕЙСТВИЙ =====
   // Кнопка "Выстрел 💩" — правый нижний угол
   const BTN_SHOOT = { cx: 1100, cy: 590, r: 60, label: "💩", touchId: null };
-  // Кнопка "Старт / Продолжить / Меню" — центр экрана вне активной игры
-  const BTN_ACTION = { cx: 600, cy: 560, r: 50, label: "▶", touchId: null };
   // Кнопка мьюта — верхний правый угол, всегда видна
   const BTN_MUTE = { cx: 1155, cy: 45, r: 38 };
   const BTN_PAUSE = { cx: 1070, cy: 45, r: 32 };
-  const BTN_EXIT_TUTORIAL = { cx: 600, cy: 520, r: 55 };
 
   // ===== ВСПОМОГАТЕЛЬНАЯ ФУНКЦИЯ: canvas-координаты из touch =====
   function canvasCoords(touch) {
@@ -60,10 +57,6 @@ if (IS_MOBILE) {
   function inCircle(px, py, cx, cy, r) {
     const dx = px - cx, dy = py - cy;
     return dx*dx + dy*dy <= r*r;
-  }
-
-  function actionCenterY() {
-    return gameState === "tutorialComplete" ? 445 : BTN_ACTION.cy;
   }
 
   // ===== ОБНОВЛЕНИЕ keys{} ПО ПОЛОЖЕНИЮ РУЧКИ =====
@@ -102,7 +95,8 @@ if (IS_MOBILE) {
       }
 
       // Джойстик
-      if (inCircle(x, y, JOY.cx, JOY.cy, JOY.outerR + 20) && JOY.touchId === null) {
+      if (gameState === "playing" &&
+          inCircle(x, y, JOY.cx, JOY.cy, JOY.outerR + 20) && JOY.touchId === null) {
         JOY.active  = true;
         JOY.touchId = touch.identifier;
         JOY.stickX  = x;
@@ -118,68 +112,12 @@ if (IS_MOBILE) {
         continue;
       }
 
-      // Кнопка действия (старт / меню)
+      // Все Canvas-кнопки меню и оверлеев используют ту же геометрию,
+      // что renderer и мышь.
       if (gameState !== "playing") {
-        // Тап по карточкам сложности — проверяем ПЕРВЫМИ, до BTN_ACTION
-        // (иначе нижняя карточка "Хаос" перекрывается кругом BTN_ACTION)
-        if (gameState === "start") {
-          const diffs = ["tutorial", "normal", "chaos"];
-          let diffSelected = false;
-          diffs.forEach((key, i) => {
-            const bx = 135 + i*320, by = 250, bw = 290, bh = 82;
-            if (x >= bx && x <= bx+bw && y >= by && y <= by+bh) {
-              gameMode = key;
-              difficulty = key === "chaos" ? "chaos" : "normal";
-              diffSelected = true;
-            }
-          });
-          if (diffSelected) continue;
-
-          if (gameMode !== "tutorial" && y >= 400 && y <= 476) {
-            if (x >= 295 && x <= 585) { runMode = "campaign"; continue; }
-            if (x >= 615 && x <= 905 && runProfile.unlocks.endless) { runMode = "endless"; continue; }
-          }
-
-        }
-
-        if (gameState === "actComplete") {
-          if (currentHabitChoices.length === 0 && x >= 410 && x <= 790 && y >= 350 && y <= 414) {
-            chooseActHabit(0);
-            continue;
-          }
-          const cardW = 300, cardGap = 24;
-          const startX = (canvas.width - (cardW*3 + cardGap*2))/2;
-          for (let i = 0; i < currentHabitChoices.length; i++) {
-            const bx = startX + i*(cardW+cardGap);
-            if (x >= bx && x <= bx+cardW && y >= 270 && y <= 494) {
-              chooseActHabit(i);
-              break;
-            }
-          }
-          continue;
-        }
-
-        if (gameState === "paused" && isTutorialActive() &&
-            inCircle(x, y, BTN_EXIT_TUTORIAL.cx, BTN_EXIT_TUTORIAL.cy, BTN_EXIT_TUTORIAL.r)) {
-          exitTutorialToMenu();
-          continue;
-        }
-
-        // Кнопка "ИГРАТЬ" / "В меню" — точный радиус без лишнего запаса
-        if (inCircle(x, y, BTN_ACTION.cx, actionCenterY(), BTN_ACTION.r)) {
-          if (gameState === "start") {
-            startGame();
-          } else if (gameState === "paused") {
-            resumeGame();
-          } else if (gameState === "lifeLost") {
-            respawnPlayer();
-          } else if (gameState === "tutorialComplete") {
-            finishTutorialToMenu();
-          } else if (gameState === "actComplete") {
-            chooseActHabit(0);
-          } else {
-            gameState = "start";
-          }
+        const target = getScreenUiTargetAt(x, y);
+        if (target) {
+          activateScreenUiTarget(target);
           continue;
         }
       }
@@ -298,39 +236,21 @@ if (IS_MOBILE) {
       ctx.textAlign = "center";
       ctx.fillText(tutorialCanShoot() ? BTN_SHOOT.label : "🔒", BTN_SHOOT.cx, BTN_SHOOT.cy + 13);
 
-    } else {
-      if (gameState === "paused" && isTutorialActive()) {
-        ctx.beginPath();
-        ctx.roundRect(BTN_EXIT_TUTORIAL.cx-110, BTN_EXIT_TUTORIAL.cy-30, 220, 60, 30);
-        ctx.fillStyle = "rgba(255,255,255,0.14)";
-        ctx.fill();
-        ctx.strokeStyle = "rgba(255,255,255,0.35)";
-        ctx.stroke();
-        ctx.font = "bold 20px Arial";
-        ctx.fillStyle = "#fff";
-        ctx.textAlign = "center";
-        ctx.fillText("↩ В МЕНЮ", BTN_EXIT_TUTORIAL.cx, BTN_EXIT_TUTORIAL.cy + 7);
-      }
-      if (gameState === "actComplete") {
-        ctx.restore();
-        return;
-      }
-      // --- Кнопка действия (старт / в меню) ---
-      const label = gameState === "start" ? "▶ ИГРАТЬ" :
-        gameState === "paused" ? "▶ ПРОДОЛЖИТЬ" :
-        gameState === "tutorialComplete" ? "▶ ДАЛЬШЕ" : "↩ МЕНЮ";
+    } else if (gameState === "start") {
+      // На стартовом mobile-экране renderer оставляет место этой кнопке.
+      const play = START_MENU_LAYOUT.play;
       const t = Date.now() * 0.003;
       const sc = 1 + Math.sin(t) * 0.04;
-      ctx.translate(BTN_ACTION.cx, actionCenterY());
+      ctx.translate(play.x+play.w/2, play.y+play.h/2);
       ctx.scale(sc, sc);
       ctx.beginPath();
-      ctx.roundRect(-130, -30, 260, 60, 30);
+      ctx.roundRect(-play.w/2, -play.h/2, play.w, play.h, play.h/2);
       ctx.fillStyle = "#ffd54f";
       ctx.fill();
-      ctx.font = "bold 28px Arial";
+      ctx.font = "bold 26px Arial";
       ctx.fillStyle = "#1a1a2e";
       ctx.textAlign = "center";
-      ctx.fillText(label, 0, 11);
+      ctx.fillText("▶ ИГРАТЬ", 0, 10);
     }
 
     ctx.restore();

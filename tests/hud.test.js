@@ -141,6 +141,39 @@ describe('run overlays', () => {
     expect(labels).toContain('🎉 ЗАБЕГ ЗАВЕРШЁН!');
     expect(labels).toContain('🔓 ОТКРЫТ ENDLESS');
     expect(labels).toContain('Ранги актов: A  ·  S  ·  B  ·  A  ·  S');
+    expect(labels).toContain('↻ ПОВТОРИТЬ');
+    expect(labels).toContain('↩ В МЕНЮ');
+  });
+
+  it('renders explicit clickable actions on pause, life-loss and failure screens', () => {
+    gameState = 'paused';
+    drawOverlay();
+    expect(drawnLabels()).toContain('▶ ПРОДОЛЖИТЬ');
+
+    ctxMock.fillText.mockClear();
+    gameState = 'lifeLost';
+    lifeLostReason = 'caught';
+    lifeLostTimer = 120;
+    drawOverlay();
+    expect(drawnLabels()).toContain('▶ ПРОДОЛЖИТЬ');
+
+    ctxMock.fillText.mockClear();
+    gameState = 'caught';
+    drawOverlay();
+    expect(drawnLabels()).toContain('↻ ПОВТОРИТЬ');
+    expect(drawnLabels()).toContain('↩ В МЕНЮ');
+  });
+
+  it('keeps resume and tutorial exit as separate buttons with a 16px gap', () => {
+    gameState = 'paused';
+    tutorialState.active = true;
+    drawOverlay();
+    const labels = drawnLabels();
+
+    expect(labels).toContain('▶ ПРОДОЛЖИТЬ');
+    expect(labels).toContain('↩ В МЕНЮ');
+    expect(SCREEN_UI_LAYOUT.pauseExitTutorial.y -
+      (SCREEN_UI_LAYOUT.pauseResume.y + SCREEN_UI_LAYOUT.pauseResume.h)).toBeGreaterThanOrEqual(16);
   });
 });
 

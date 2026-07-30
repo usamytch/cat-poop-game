@@ -452,9 +452,14 @@ describe('keyboard input handling', () => {
   });
 });
 
-describe('mouse input on the start screen', () => {
+describe('mouse input on Canvas screens', () => {
   function click(x, y) {
     const handler = canvas.addEventListener.mock.calls.find(call => call[0] === 'click')[1];
+    handler({ clientX:x, clientY:y });
+  }
+
+  function move(x, y) {
+    const handler = canvas.addEventListener.mock.calls.find(call => call[0] === 'mousemove')[1];
     handler({ clientX:x, clientY:y });
   }
 
@@ -479,5 +484,59 @@ describe('mouse input on the start screen', () => {
     runProfile.settings.pawStyle = 'classic';
     click(440, 505);
     expect(runProfile.settings.pawStyle).toBe('classic');
+  });
+
+  it('selects a post-act habit by clicking its visible card', () => {
+    gameState = 'actComplete';
+    currentHabitChoices = RUN_HABITS.slice(0, 3);
+    pendingNextLevel = 2;
+    const expectedKey = currentHabitChoices[1].key;
+
+    click(600, 382);
+
+    expect(selectedHabitKeys).toContain(expectedKey);
+    expect(gameState).toBe('playing');
+  });
+
+  it('continues from pause and life-loss overlays', () => {
+    gameState = 'playing';
+    pauseGame('manual');
+    click(600, 510);
+    expect(gameState).toBe('playing');
+
+    gameState = 'lifeLost';
+    click(600, 508);
+    expect(gameState).toBe('playing');
+  });
+
+  it('continues after the tutorial completion screen', () => {
+    gameState = 'tutorialComplete';
+    tutorialState.active = true;
+    click(600, 445);
+    expect(gameState).toBe('start');
+  });
+
+  it('supports both replay and menu on every terminal screen', () => {
+    for (const terminalState of ['win', 'lose', 'caught', 'accident']) {
+      gameState = terminalState;
+      globalSeed = 24680;
+      click(460, 567);
+      expect(gameState).toBe('playing');
+      expect(globalSeed).toBe(24680);
+
+      gameState = terminalState;
+      click(740, 567);
+      expect(gameState).toBe('start');
+    }
+  });
+
+  it('shows a pointer over every enabled overlay action', () => {
+    gameState = 'actComplete';
+    currentHabitChoices = RUN_HABITS.slice(0, 3);
+    move(276, 382);
+    expect(canvas.style.cursor).toBe('pointer');
+
+    move(1100, 650);
+    expect(canvas.style.cursor).toBe('default');
   });
 });

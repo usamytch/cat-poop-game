@@ -76,9 +76,9 @@ function resumeGame() {
   return true;
 }
 
-// ===== НАВИГАЦИЯ СТАРТОВОГО ЭКРАНА =====
-// Геометрия едина для renderer и мыши; touch использует те же координаты.
-// Карточки на Canvas ведут себя как обычная двухмерная форма.
+// ===== НАВИГАЦИЯ CANVAS-ЭКРАНОВ =====
+// Геометрия едина для renderer, мыши и touch. Любая нарисованная кнопка
+// получает такую же прямоугольную hit-зону во всех способах ввода.
 const START_MENU_LAYOUT = {
   modes: ["tutorial", "normal", "chaos"].map((key, i) => ({
     type:"mode", key, x:135+i*320, y:250, w:290, h:82,
@@ -89,8 +89,21 @@ const START_MENU_LAYOUT = {
   play: { type:"play", x:460, y:516, w:280, h:56 },
 };
 
+const SCREEN_UI_LAYOUT = {
+  actContinue: { type:"actContinue", x:410, y:350, w:380, h:64 },
+  actHabits: [0, 1, 2].map(i => ({
+    type:"habit", index:i, x:126+i*324, y:270, w:300, h:224,
+  })),
+  pauseResume: { type:"resume", x:430, y:480, w:340, h:60 },
+  pauseExitTutorial: { type:"exitTutorial", x:470, y:556, w:260, h:56 },
+  lifeLostContinue: { type:"respawn", x:430, y:478, w:340, h:60 },
+  tutorialContinue: { type:"finishTutorial", x:420, y:415, w:360, h:60 },
+  replay: { type:"replay", x:340, y:540, w:240, h:54 },
+  menu: { type:"menu", x:620, y:540, w:240, h:54 },
+};
+
 let startMenuFocus = "mode"; // "mode" | "format" | "play"
-let startMenuHover = "";
+let startMenuHover = ""; // id наведённой Canvas-кнопки на любом экране
 
 function _setStartMenuMode(mode) {
   gameMode = mode;
@@ -132,19 +145,18 @@ function _activateStartMenuFocus() {
 }
 
 function _startMenuTargetAt(x, y) {
-  const targets = [
+  return _targetAt([
     ...START_MENU_LAYOUT.modes,
     ...START_MENU_LAYOUT.formats,
     START_MENU_LAYOUT.play,
-  ];
-  return targets.find(target =>
-    x >= target.x && x <= target.x + target.w &&
-    y >= target.y && y <= target.y + target.h
-  ) || null;
+  ], x, y);
 }
 
 function _startMenuTargetId(target) {
-  return target ? target.type + (target.key ? ":" + target.key : "") : "";
+  if (!target) return "";
+  if (target.key) return target.type + ":" + target.key;
+  if (Number.isInteger(target.index)) return target.type + ":" + target.index;
+  return target.type;
 }
 
 function _isStartMenuTargetEnabled(target) {
@@ -162,35 +174,107 @@ function _canvasPointFromMouse(event) {
   };
 }
 
-if (!IS_MOBILE) {
-  canvas.addEventListener("mousemove", event => {
-    if (gameState !== "start") return;
-    const point = _canvasPointFromMouse(event);
-    const target = _startMenuTargetAt(point.x, point.y);
-    startMenuHover = _isStartMenuTargetEnabled(target) ? _startMenuTargetId(target) : "";
-    if (canvas.style) canvas.style.cursor = startMenuHover ? "pointer" : "default";
-  });
-  canvas.addEventListener("mouseleave", () => {
-    startMenuHover = "";
-    if (canvas.style) canvas.style.cursor = "default";
-  });
-  canvas.addEventListener("click", event => {
-    if (gameState !== "start") return;
-    const point = _canvasPointFromMouse(event);
-    const target = _startMenuTargetAt(point.x, point.y);
-    if (!_isStartMenuTargetEnabled(target)) return;
-    if (target.type === "mode") {
-      _setStartMenuMode(target.key);
-      startMenuFocus = "mode";
-    } else if (target.type === "format") {
-      runMode = target.key;
-      startMenuFocus = "format";
-    } else if (target.type === "play") {
-      startMenuFocus = "play";
-      startGame();
-    }
-  });
+function _targetAt(targets, x, y) {
+  return targets.find(target =>
+    x >= target.x && x <= target.x + target.w &&
+    y >= target.y && y <= target.y + target.h
+  ) || null;
 }
+
+function getScreenUiTargets() {
+  if (gameState === "start") {
+    return [
+      ...START_MENU_LAYOUT.modes,
+      ...START_MENU_LAYOUT.formats,
+      START_MENU_LAYOUT.play,
+    ];
+  }
+  if (gameState === "actComplete") {
+    return currentHabitChoices.length === 0
+      ? [SCREEN_UI_LAYOUT.actContinue]
+      : SCREEN_UI_LAYOUT.actHabits.slice(0, currentHabitChoices.length);
+  }
+  if (gameState === "paused") {
+    return isTutorialActive()
+      ? [SCREEN_UI_LAYOUT.pauseResume, SCREEN_UI_LAYOUT.pauseExitTutorial]
+      : [SCREEN_UI_LAYOUT.pauseResume];
+  }
+  if (gameState === "lifeLost") return [SCREEN_UI_LAYOUT.lifeLostContinue];
+  if (gameState === "tutorialComplete") return [SCREEN_UI_LAYOUT.tutorialContinue];
+  if (gameState === "win" || gameState === "lose" ||
+      gameState === "caught" || gameState === "accident") {
+    return [SCREEN_UI_LAYOUT.replay, SCREEN_UI_LAYOUT.menu];
+  }
+  return [];
+}
+
+function getScreenUiTargetAt(x, y) {
+  return _targetAt(getScreenUiTargets(), x, y);
+}
+
+function isScreenUiTargetEnabled(target) {
+  if (!target) return false;
+  if (gameState === "start") return _isStartMenuTargetEnabled(target);
+  if (target.type === "habit") return !!currentHabitChoices[target.index];
+  return true;
+}
+
+function activateScreenUiTarget(target) {
+  if (!isScreenUiTargetEnabled(target)) return false;
+
+  if (target.type === "mode") {
+    _setStartMenuMode(target.key);
+    startMenuFocus = "mode";
+  } else if (target.type === "format") {
+    runMode = target.key;
+    startMenuFocus = "format";
+  } else if (target.type === "play") {
+    startMenuFocus = "play";
+    startGame();
+  } else if (target.type === "habit") {
+    chooseActHabit(target.index);
+  } else if (target.type === "actContinue") {
+    chooseActHabit(0);
+  } else if (target.type === "resume") {
+    resumeGame();
+  } else if (target.type === "exitTutorial") {
+    exitTutorialToMenu();
+  } else if (target.type === "respawn") {
+    respawnPlayer();
+  } else if (target.type === "finishTutorial") {
+    finishTutorialToMenu();
+  } else if (target.type === "replay") {
+    const replayRunSeed = globalSeed;
+    startGame(replayRunSeed);
+  } else if (target.type === "menu") {
+    gameState = "start";
+  } else {
+    return false;
+  }
+
+  return true;
+}
+
+function _updateScreenUiHover(x, y) {
+  const target = getScreenUiTargetAt(x, y);
+  startMenuHover = isScreenUiTargetEnabled(target) ? _startMenuTargetId(target) : "";
+  if (canvas.style) canvas.style.cursor = startMenuHover ? "pointer" : "default";
+}
+
+// Mouse events остаются включёнными и на гибридных touch-ноутбуках.
+canvas.addEventListener("mousemove", event => {
+  const point = _canvasPointFromMouse(event);
+  _updateScreenUiHover(point.x, point.y);
+});
+canvas.addEventListener("mouseleave", () => {
+  startMenuHover = "";
+  if (canvas.style) canvas.style.cursor = "default";
+});
+canvas.addEventListener("click", event => {
+  const point = _canvasPointFromMouse(event);
+  activateScreenUiTarget(getScreenUiTargetAt(point.x, point.y));
+  _updateScreenUiHover(point.x, point.y);
+});
 
 // ===== КЛАВИШИ =====
 const keys = {};
