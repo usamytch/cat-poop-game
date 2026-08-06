@@ -4,7 +4,9 @@
   "description": "Cat Poop Game — browser arcade",
   "type": "module",
   "scripts": {
-    "test": "vitest run",
+    "test": "npm run test:fast",
+    "test:fast": "vitest run",
+    "test:monte-carlo": "CPG_MONTE_CARLO=1 vitest run tests/level-quality.monte-carlo.test.js",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage"
   },

@@ -113,7 +113,11 @@ effectiveLevel = 1 + Math.min(actIndex, 10) * 1.5 + [0, 0.7, 1.5, 2.5, 4.0][actS
 - разблокировку Endless, журнал локаций и шесть достижений;
 - открытые и выбранные косметические следы лап и рамки HUD.
 
-Старые `cpg_hs/cpg_bl/cpg_tc/cpg_ta/cpg_tp` мягко мигрируют в `Campaign / Normal` и остаются зеркалом активной записи для совместимости. Профиль не хранит постоянных бонусов к скорости, жизням, срочности или урону.
+До первого официального релиза формат сохранения считается внутренним и может
+сбрасываться при изменении схемы: legacy-ключи и миграции намеренно не
+поддерживаются. Перед первым релизом схема должна быть зафиксирована, а каждое
+следующее изменение — получить явный migrator и тест сохранности рекордов.
+Профиль не хранит постоянных бонусов к скорости, жизням, срочности или урону.
 
 ---
 
@@ -464,9 +468,15 @@ Normal, pressure и reverse используют один phase-aware scheduler.
 
 Исходный browser baseline до fixed timestep хранится в [`plans/performance-baseline.md`](plans/performance-baseline.md).
 
-### Fixed simulation timestep
+### GameClock и fixed simulation timestep
 
-[`js/game.js`](js/game.js) отделяет игровое время от частоты монитора:
+Первый нативный ES-модуль [`js/game-clock.js`](js/game-clock.js) владеет fixed-step
+аккумулятором, delta clamp, catch-up budget и счётчиками отброшенного времени.
+[`js/game-bootstrap.js`](js/game-bootstrap.js) устанавливает эту границу до
+загрузки пока ещё classic-модуля [`js/game.js`](js/game.js). Это намеренный
+переходный мост, а не big-bang конвертация всего runtime.
+
+`GameClock` отделяет игровое время от частоты монитора:
 
 - симуляция работает фиксированными шагами `1000/60 ms`;
 - `draw()` по-прежнему вызывается на каждом `requestAnimationFrame`, поэтому 120/144 Гц не ограничиваются до 60 FPS;
@@ -476,7 +486,10 @@ Normal, pressure и reverse используют один phase-aware scheduler.
 - рендер не изменяет игровые таймеры: `levelMessageTimer` обновляется в `update()`;
 - opt-in benchmark считает не только FPS/CPU, но и фактический `simulationSteps/sec`.
 
-Browser-проверка на 120 Гц показала около 120 FPS при **60.1 simulation steps/sec** в обычной и DFS-сцене. Unit-тесты закрепляют ровно 60 шагов за секунду на 60, 120 и 144 Гц.
+Browser-проверка на 120 Гц показала около 120 FPS при **60.1 simulation
+steps/sec** в обычной и DFS-сцене. Unit-тесты закрепляют ровно 60 шагов за
+секунду на 30, 60, 120 и 144 Гц. Integration-сценарий сравнивает состояние
+кота, хозяина, бонуса, снаряда и движущегося препятствия на тех же частотах.
 
 ### Настоящая пауза
 
@@ -518,6 +531,8 @@ cat-poop-game/
 ├── ARCHITECTURE.md     # Этот файл — техническая документация
 ├── AGENTS.md           # Гайд для агентов: карта модулей, чеклист, правила git
 ├── js/
+│   ├── game-clock.js   # ES module: fixed timestep, catch-up/drop metrics
+│   ├── game-bootstrap.js # ESM-мост перед загрузкой classic game.js
 │   ├── config.js       # Только константы: WORLD, DIFF, GRID, BONUS_TYPES, каталоги
 │   ├── utils.js        # Утилиты: RNG, clamp, коллизии, drawSprite, rrect, setFont
 │   ├── performance.js  # Отключённый по умолчанию browser benchmark frame pacing и CPU
@@ -540,6 +555,7 @@ cat-poop-game/
 │   ├── touch.js        # Мобильное управление
 │   └── game.js         # Canvas init, состояние, ввод, игровой цикл
 ├── tests/
+│   ├── game-clock.test.js   # Чистый контракт часов на 30/60/120/144 FPS
 │   ├── setup.js              # Моки + loadGame() + resetGameState() + hitOwner()
 │   ├── audio.test.js         # Web Audio моки, выбор тем, reverse panic, эффекты
 │   ├── feedback.test.js      # Panic-гистерезис, hit-stop и visual/collision размеры
@@ -581,10 +597,12 @@ Unit- и интеграционные тесты на Vitest. Запуск:
 ```bash
 npm install
 npm test
+npm run test:monte-carlo
 ```
 
 | Файл | Что покрыто |
 |---|---|
+| `tests/game-clock.test.js` | fixed-step contract, catch-up/drop metrics и валидация конфигурации |
 | `tests/audio.test.js` | Web Audio моки, звуковые эффекты, мелодия |
 | `tests/feedback.test.js` | Сенсорные ступени, гистерезис, hit-stop и неизменная collision-геометрия |
 | `tests/math.test.js` | `clamp`, RNG, `rectsOverlap`, `circleRect` |
@@ -626,4 +644,4 @@ npm test
 - Весь звук — процедурный через Web Audio API
 - Вся графика — Canvas 2D
 - Прогресс — только через `localStorage`
-- Запуск: открыть `index.html` в браузере (или `python3 -m http.server 8080`)
+- Запуск: `python3 -m http.server 8080`, затем открыть `http://localhost:8080`

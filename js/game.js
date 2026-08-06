@@ -16,11 +16,16 @@ let pauseReason = "";    // "manual" | "hidden" | "blur"
 // ===== ИГРОВОЕ ВРЕМЯ =====
 // Вся механика проекта настроена в единицах «кадр при 60 FPS». Fixed timestep
 // сохраняет этот баланс на дисплеях 60/120/144+ Гц, не ограничивая частоту draw().
-const SIMULATION_HZ = 60;
-const SIMULATION_STEP_MS = 1000 / SIMULATION_HZ;
-const MAX_FRAME_DELTA_MS = 100;
-const MAX_SIMULATION_STEPS = 5;
-const SIMULATION_EPSILON_MS = 0.000001;
+const gameClock = new GameClock({
+  simulationHz: 60,
+  maxFrameDeltaMs: 100,
+  maxStepsPerFrame: 5,
+});
+const SIMULATION_HZ = gameClock.simulationHz;
+const SIMULATION_STEP_MS = gameClock.stepMs;
+const MAX_FRAME_DELTA_MS = gameClock.maxFrameDeltaMs;
+const MAX_SIMULATION_STEPS = gameClock.maxStepsPerFrame;
+const SIMULATION_EPSILON_MS = gameClock.epsilonMs;
 
 let simulationLastTimestamp = null;
 let simulationAccumulatorMs = 0;
@@ -28,9 +33,14 @@ let droppedSimulationTimeMs = 0;
 let simulationTimeMs = 0;
 
 function resetSimulationClock(timestamp = null) {
-  simulationLastTimestamp = Number.isFinite(timestamp) ? timestamp : null;
-  simulationAccumulatorMs = 0;
-  droppedSimulationTimeMs = 0;
+  gameClock.reset(timestamp);
+  _syncSimulationClockCompatState();
+}
+
+function _syncSimulationClockCompatState() {
+  simulationLastTimestamp = gameClock.lastTimestamp;
+  simulationAccumulatorMs = gameClock.accumulatorMs;
+  droppedSimulationTimeMs = gameClock.droppedTimeMs;
 }
 
 function clearInputState() {
@@ -520,44 +530,8 @@ function update() {
 
 // ===== ИГРОВОЙ ЦИКЛ =====
 function advanceSimulation(timestamp) {
-  if (!Number.isFinite(timestamp)) return 0;
-
-  if (simulationLastTimestamp === null) {
-    simulationLastTimestamp = timestamp;
-    return 0;
-  }
-
-  let frameDelta = timestamp - simulationLastTimestamp;
-  simulationLastTimestamp = timestamp;
-  if (!Number.isFinite(frameDelta) || frameDelta <= 0) return 0;
-
-  if (frameDelta > MAX_FRAME_DELTA_MS) {
-    droppedSimulationTimeMs += frameDelta - MAX_FRAME_DELTA_MS;
-    frameDelta = MAX_FRAME_DELTA_MS;
-  }
-  simulationAccumulatorMs += frameDelta;
-
-  let steps = 0;
-  while (simulationAccumulatorMs + SIMULATION_EPSILON_MS >= SIMULATION_STEP_MS &&
-         steps < MAX_SIMULATION_STEPS) {
-    update();
-    simulationAccumulatorMs -= SIMULATION_STEP_MS;
-    if (simulationAccumulatorMs < 0) simulationAccumulatorMs = 0;
-    steps++;
-  }
-
-  // Если вкладка или поток зависли, не пытаемся догонять потерянные секунды.
-  // Оставляем только дробный остаток до следующего simulation tick.
-  if (simulationAccumulatorMs + SIMULATION_EPSILON_MS >= SIMULATION_STEP_MS) {
-    const backlogSteps = Math.floor(
-      (simulationAccumulatorMs + SIMULATION_EPSILON_MS) / SIMULATION_STEP_MS
-    );
-    const droppedBacklog = backlogSteps * SIMULATION_STEP_MS;
-    simulationAccumulatorMs -= droppedBacklog;
-    if (simulationAccumulatorMs < 0) simulationAccumulatorMs = 0;
-    droppedSimulationTimeMs += droppedBacklog;
-  }
-
+  const steps = gameClock.advance(timestamp, update);
+  _syncSimulationClockCompatState();
   return steps;
 }
 

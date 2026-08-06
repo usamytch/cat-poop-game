@@ -10,9 +10,11 @@ import { readFileSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import vm from 'vm';
+import { GameClock } from '../js/game-clock.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..');
+globalThis.GameClock = GameClock;
 
 // ===== localStorage mock =====
 const _storage = new Map();

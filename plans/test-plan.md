@@ -6,6 +6,7 @@
 
 ```bash
 npm test
+npm run test:monte-carlo
 ```
 
 Для узкой проверки:
@@ -19,6 +20,7 @@ npx vitest run tests/integration/play-feel-regression.test.js
 
 | Файл | Назначение |
 |---|---|
+| `tests/game-clock.test.js` | Чистый fixed-step clock, catch-up/drop counters и 30/60/120/144 FPS |
 | `tests/audio.test.js` | Web Audio моки, звуковые эффекты, темы локаций, reverse panic |
 | `tests/feedback.test.js` | Pressure/critical/imminent, гистерезис, 3-tick hit-stop и visual/collision размеры |
 | `tests/math.test.js` | `clamp`, RNG, геометрия |
@@ -46,6 +48,8 @@ npx vitest run tests/integration/play-feel-regression.test.js
 ## Инварианты, которые должны оставаться покрытыми
 
 - Срочность растёт по формуле `urgeRate / 60 * getUrgeScale(level)`, где `getUrgeScale()` использует актовый `effectiveLevel` и мягкий кап.
+- Один и тот же gameplay-сценарий даёт одинаковое состояние кота, хозяина,
+  бонусов, снарядов и движущихся препятствий при 30/60/120/144 render FPS.
 - `getLevelProgression()` делит уровни на 5-уровневые акты, даёт sawtooth-инвариант `L5 > L4`, `L6 < L5`, `L6 > L1`.
 - Обычные локации идут блоками по 5 уровней и повторяются вариантами `II`, `III`, ...
 - В Campaign успешный уровень 25 даёт `win` и не создаёт уровень 26; в разблокированном Endless уровень 25 ведёт к 26-му.

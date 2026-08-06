@@ -94,18 +94,18 @@ describe('stats', () => {
     expect(stats.bestLevel).toBe(10);
   });
 
-  it('stats.save() writes all fields to localStorage', () => {
+  it('stats.save() writes the current pre-release profile only', () => {
     stats.highScore = 42;
     stats.bestLevel = 7;
     stats.totalCaught = 3;
     stats.totalAccidents = 2;
     stats.totalPoops = 15;
     stats.save();
-    expect(localStorage.getItem('cpg_hs')).toBe('42');
-    expect(localStorage.getItem('cpg_bl')).toBe('7');
-    expect(localStorage.getItem('cpg_tc')).toBe('3');
-    expect(localStorage.getItem('cpg_ta')).toBe('2');
-    expect(localStorage.getItem('cpg_tp')).toBe('15');
+    const stored = JSON.parse(localStorage.getItem(RUN_SAVE_KEY));
+    expect(stored.records.campaign.normal.highScore).toBe(42);
+    expect(stored.records.campaign.normal.bestLevel).toBe(7);
+    expect(stored.totals).toEqual({ caught: 3, accidents: 2, poops: 15 });
+    expect(localStorage.getItem('cpg_hs')).toBeNull();
   });
 });
 
@@ -272,6 +272,74 @@ describe('fixed timestep game loop', () => {
     expect(simulationAccumulatorMs).toBeLessThan(SIMULATION_STEP_MS);
     expect(droppedSimulationTimeMs).toBeGreaterThan(900);
     expect(player.urge).toBeCloseTo(DIFF.normal.urgeRate / 60 * MAX_SIMULATION_STEPS, 5);
+  });
+
+  function simulateDeterministicGameplay(refreshRate) {
+    fullReset();
+    gameState = 'playing';
+    gameMode = 'chaos';
+    difficulty = 'chaos';
+    level = 1;
+    currentLocation = locationThemes[0];
+    currentLevelProgression = getLevelProgression(level);
+    resetLocationRuleState('none');
+    aiRng = createRng(0xC10C);
+    keys.ArrowRight = true;
+    bonuses.push({
+      type: 'fish', x: player.x + player.size / 2, y: player.y + player.size / 2,
+      alive: true, pulse: 0, detour: 0, risky: false,
+    });
+    obstacles.push({
+      x: 600, y: 540, width: 40, height: 40,
+      baseX: 600, baseY: 540, moving: true, axis: 'x', range: 30,
+      speed: 0.002, phase: 0, movingOffset: 0,
+    });
+    owner.activate();
+    shootPoop();
+    resetSimulationClock();
+
+    const frameCount = Math.round(refreshRate * 1.5);
+    for (let frame = 0; frame <= frameCount; frame++) {
+      advanceSimulation(frame * 1000 / refreshRate);
+    }
+    keys.ArrowRight = false;
+
+    const round = value => Math.round(value * 1000000) / 1000000;
+    return {
+      gameState,
+      lives,
+      score,
+      simulationTimeMs: round(simulationTimeMs),
+      player: { x:round(player.x), y:round(player.y), urge:round(player.urge) },
+      owner: {
+        active:owner.active,
+        x:round(owner.x), y:round(owner.y),
+        awarenessState:owner.awarenessState,
+        moveProgress:round(owner.moveProgress),
+        pathLength:owner.path.length,
+      },
+      timers: { speedBoostTimer, shootCooldown, comboTimer },
+      projectileCount: poops.length,
+      bonus: { alive:bonuses[0].alive, pulse:round(bonuses[0].pulse) },
+      movingObstacleX: round(obstacles[0].x),
+      totalSteps: gameClock.snapshot().totalSteps,
+      catchUpSteps: gameClock.snapshot().totalCatchUpSteps,
+    };
+  }
+
+  it('produces the same gameplay scenario at 30/60/120/144 render FPS', () => {
+    const results = [30, 60, 120, 144].map(simulateDeterministicGameplay);
+    const gameplayOnly = result => ({ ...result, catchUpSteps: undefined });
+
+    for (const result of results.slice(1)) {
+      expect(gameplayOnly(result)).toEqual(gameplayOnly(results[0]));
+    }
+    expect(results[0].totalSteps).toBe(90);
+    expect(results[0].catchUpSteps).toBe(45);
+    expect(results[1].catchUpSteps).toBe(0);
+    expect(results[0].bonus.alive).toBe(false);
+    expect(results[0].timers.speedBoostTimer).toBeLessThan(300);
+    expect(results[0].movingObstacleX).not.toBe(600);
   });
 });
 

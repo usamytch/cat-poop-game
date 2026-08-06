@@ -92,12 +92,6 @@ function _loadRunProfile() {
     return fallback;
   }
 
-  // Одноразовая мягкая миграция старых общих рекордов в Campaign / Normal.
-  fallback.records.campaign.normal.highScore = Math.max(0, parseInt(localStorage.getItem("cpg_hs") || "0"));
-  fallback.records.campaign.normal.bestLevel = Math.max(1, parseInt(localStorage.getItem("cpg_bl") || "1"));
-  fallback.totals.caught = Math.max(0, parseInt(localStorage.getItem("cpg_tc") || "0"));
-  fallback.totals.accidents = Math.max(0, parseInt(localStorage.getItem("cpg_ta") || "0"));
-  fallback.totals.poops = Math.max(0, parseInt(localStorage.getItem("cpg_tp") || "0"));
   return fallback;
 }
 
@@ -124,12 +118,6 @@ const stats = {
 
   save() {
     localStorage.setItem(RUN_SAVE_KEY, JSON.stringify(runProfile));
-    // Старые ключи остаются зеркалом активного рекорда для бесшовного отката.
-    localStorage.setItem("cpg_hs", this.highScore);
-    localStorage.setItem("cpg_bl", this.bestLevel);
-    localStorage.setItem("cpg_tc", this.totalCaught);
-    localStorage.setItem("cpg_ta", this.totalAccidents);
-    localStorage.setItem("cpg_tp", this.totalPoops);
   },
 
   update(s, l) {
