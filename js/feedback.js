@@ -20,10 +20,19 @@ function _feedbackStageForRatio(ratio, previousStage) {
 }
 
 function updateUrgencyFeedback(ratio) {
+  const previousStage = urgencyFeedbackStage;
   const nextStage = _feedbackStageForRatio(ratio, urgencyFeedbackStage);
   if (nextStage === urgencyFeedbackStage) return false;
   urgencyFeedbackStage = nextStage;
-  if (typeof setMusicPressureStage === "function") setMusicPressureStage(nextStage);
+  if (previousStage === 0 && nextStage > 0) {
+    gameEvents.emit(GameEvent.PANIC_STARTED, {
+      stage: nextStage,
+      ratio,
+      level: typeof level === "number" ? level : 1,
+    });
+  } else if (typeof setMusicPressureStage === "function") {
+    setMusicPressureStage(nextStage);
+  }
   return true;
 }
 

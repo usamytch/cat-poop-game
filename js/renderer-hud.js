@@ -647,7 +647,8 @@ function _drawVictoryContent() {
 
 // ===== ОВЕРЛЕЙ КОНЦА =====
 function drawOverlay() {
-  if ((gameState === "accident" || (gameState === "lifeLost" && lifeLostReason === "accident")) && puddleAlpha > 0) {
+  if ((gameState === GameState.ACCIDENT ||
+       (gameState === GameState.LIFE_LOST && lifeLostReason === "accident")) && puddleAlpha > 0) {
     ctx.save();
     ctx.globalAlpha = puddleAlpha * 0.55;
     ctx.fillStyle = "#8B4513";
@@ -661,13 +662,13 @@ function drawOverlay() {
   ctx.save(); ctx.textAlign = "center";
   const cx = WORLD.width/2, cy = WORLD.height/2;
 
-  if (gameState === "actComplete") {
+  if (gameState === GameState.ACT_COMPLETE) {
     _drawActCompleteContent();
     ctx.restore();
     return;
   }
 
-  if (gameState === "paused") {
+  if (gameState === GameState.PAUSED) {
     setFont("bold 72px Arial");
     ctx.fillStyle = "#ffd54f";
     ctx.shadowColor = "#ff9800";
@@ -700,7 +701,7 @@ function drawOverlay() {
     return;
   }
 
-  if (gameState === "lifeLost") {
+  if (gameState === GameState.LIFE_LOST) {
     const reason = lifeLostReason === "caught" ? "😾 Поймали!" : "💩 Авария!";
     setFont("bold 64px Arial");
     ctx.fillStyle = lifeLostReason === "caught" ? "#ff7043" : "#ef5350";
@@ -739,13 +740,13 @@ function drawOverlay() {
     return;
   }
 
-  if (gameState === "win") {
+  if (gameState === GameState.WIN) {
     _drawVictoryContent();
     ctx.restore();
     return;
   }
 
-  if (gameState === "tutorialComplete") {
+  if (gameState === GameState.TUTORIAL_COMPLETE) {
     setFont("bold 58px Arial"); ctx.fillStyle = "#ffd54f";
     ctx.shadowColor = "#ff9800"; ctx.shadowBlur = 30;
     ctx.fillText("🎓 ОБУЧЕНИЕ ПРОЙДЕНО", cx, cy-70);
@@ -754,7 +755,7 @@ function drawOverlay() {
     ctx.fillText("Теперь правила будут честными, но пощады не будет.", cx, cy-15);
     setFont("20px Arial"); ctx.fillStyle = "#b0bec5";
     ctx.fillText("Основным режимом выбран 😼 Нормал", cx, cy+25);
-  } else if (gameState === "accident") {
+  } else if (gameState === GameState.ACCIDENT) {
     setFont("bold 64px Arial"); ctx.fillStyle = "#ef5350";
     ctx.shadowColor = "#b71c1c"; ctx.shadowBlur = 24;
     ctx.fillText("💩 АВАРИЯ!", cx, cy-60);
@@ -763,7 +764,7 @@ function drawOverlay() {
     ctx.fillText("Кот не добежал до лотка...", cx, cy-10);
     setFont("20px Arial"); ctx.fillStyle = "#b0bec5";
     ctx.fillText("Счёт: "+score+"  |  Уровень: "+level, cx, cy+30);
-  } else if (gameState === "caught") {
+  } else if (gameState === GameState.CAUGHT) {
     setFont("bold 64px Arial"); ctx.fillStyle = "#ff7043";
     ctx.shadowColor = "#bf360c"; ctx.shadowBlur = 24;
     ctx.fillText("😾 ПОЙМАЛИ!", cx, cy-60);
@@ -774,7 +775,7 @@ function drawOverlay() {
     ctx.fillText("Счёт: "+score+"  |  Уровень: "+level, cx, cy+30);
   }
 
-  if (gameState !== "tutorialComplete") {
+  if (gameState !== GameState.TUTORIAL_COMPLETE) {
     setFont("bold 17px Arial"); ctx.fillStyle = "#fff";
     const failureRecord = score >= stats.highScore && score > 0;
     ctx.fillText(runProgressLabel()+(failureRecord ? " · 🏆 Новый рекорд" : ""), cx, cy+66);
@@ -784,7 +785,7 @@ function drawOverlay() {
     ctx.fillText("Seed: "+globalSeed, cx, cy+132);
   }
 
-  if (gameState === "tutorialComplete") {
+  if (gameState === GameState.TUTORIAL_COMPLETE) {
     _drawScreenButton(SCREEN_UI_LAYOUT.tutorialContinue, "▶ ПРОДОЛЖИТЬ", {
       font:"bold 24px Arial",
     });
@@ -798,7 +799,7 @@ function drawOverlay() {
 
 // ===== КОНТЕКСТНЫЕ ПОДСКАЗКИ ОБУЧЕНИЯ =====
 function drawTutorialGuidance() {
-  if (!isTutorialActive() || gameState !== "playing") return;
+  if (!isTutorialActive() || gameState !== GameState.PLAYING) return;
 
   const prompt = getTutorialPrompt();
   if (prompt) {

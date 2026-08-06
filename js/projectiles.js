@@ -84,6 +84,7 @@ function updatePoops() {
     // Попала в хозяина
     if (owner.active && circleRect({x:p.x, y:p.y, r:p.r}, ownerRect())) {
       p.alive = false;
+      const urgeBefore = player.urge;
       comboCount++;
       comboTimer = getRunComboWindowTicks();
       recordRunHit();
@@ -98,7 +99,6 @@ function updatePoops() {
       // Добавляем какашку на лицо хозяина
       owner.poopHits++;
       owner.onPoopHit(comboCount);
-      spawnHitBurst(owner.x+owner.width/2,owner.y+owner.height/2,comboCount);
       const faceW = owner.width * 0.7;
       const faceH = owner.height * 0.28;
       owner.facePoops.push({
@@ -108,18 +108,25 @@ function updatePoops() {
         scale: 0.7 + Math.random() * 0.5,
       });
 
-      if (comboCount >= 3) {
-        triggerComboHitStop();
-        comboPopups.push({x:owner.x+owner.width/2, y:owner.y-20, text:"COMBO! x"+comboCount, timer:90, color:"#ff9800"});
-        sndCombo();
+      const hitComboCount = comboCount;
+      const comboCompleted = hitComboCount >= 3;
+      if (comboCompleted) {
         owner.flee();
-        tutorialOnCombo();
         comboCount = 0; comboTimer = 0;
-      } else {
-        comboPopups.push({x:owner.x+owner.width/2, y:owner.y-20, text:"HIT! "+comboCount+"/3", timer:60, color:"#fff176"});
-        sndComboHit(comboCount);
       }
       if (shouldRecordRunStats()) score += 2;
+      gameEvents.emit(GameEvent.HIT, {
+        x: owner.x + owner.width / 2,
+        y: owner.y + owner.height / 2,
+        targetX: owner.x,
+        targetY: owner.y,
+        comboCount: hitComboCount,
+        comboCompleted,
+        urgeBefore,
+        urgeAfter: player.urge,
+        score,
+        level,
+      });
     }
   }
   // OPT 8: swap-and-pop вместо splice — O(1) вместо O(n)

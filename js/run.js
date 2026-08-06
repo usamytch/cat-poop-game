@@ -341,12 +341,12 @@ function _startPendingLevel() {
   syncLocationMelody();
   owner.activate();
   levelMessageTimer = 180;
-  gameState = "playing";
+  transitionGameState(GameState.PLAYING, { reason: "actContinued", level });
   startMelody();
 }
 
 function chooseActHabit(index) {
-  if (gameState !== "actComplete") return false;
+  if (gameState !== GameState.ACT_COMPLETE) return false;
   if (currentHabitChoices.length === 0) {
     _startPendingLevel();
     return true;
@@ -401,6 +401,7 @@ function getRunFailureTip() {
 
 function completeScoredLevel() {
   const completedLevel = level;
+  const urgeAtFinish = player.urge;
   const earned = Math.max(1, Math.floor((1 - player.urge / player.maxUrge) * 10) + completedLevel);
   score += earned;
   runActMetrics.levelsCompleted++;
@@ -412,14 +413,28 @@ function completeScoredLevel() {
   player.urge = clamp(player.urge - 30, 0, player.maxUrge);
   updateUrgencyFeedback(player.urge / player.maxUrge);
   _resetTransientRunEffects();
-  spawnConfetti(litterBox.x + litterBox.width / 2, litterBox.y + litterBox.height / 2);
-  sndWin();
 
   const actEnded = completedLevel % ACT.length === 0;
-  if (runMode === "campaign" && completedLevel >= RUN.campaignLevels) {
+  const runCompleted = runMode === "campaign" && completedLevel >= RUN.campaignLevels;
+  gameEvents.emit(GameEvent.LEVEL_COMPLETED, {
+    tutorial: false,
+    level: completedLevel,
+    earnedScore: earned,
+    score,
+    urgeAtFinish,
+    actEnded,
+    runCompleted,
+    runMode,
+    difficulty,
+    seed: globalSeed,
+    x: litterBox.x + litterBox.width / 2,
+    y: litterBox.y + litterBox.height / 2,
+  });
+
+  if (runCompleted) {
     _finalizeCurrentAct(Math.ceil(completedLevel / ACT.length));
     _completeCampaign();
-    gameState = "win";
+    transitionGameState(GameState.WIN, { reason: "campaignCompleted", level: completedLevel });
     overlayTimer = 0;
     stopPanicMelody();
     stopMelody();
@@ -431,7 +446,7 @@ function completeScoredLevel() {
     const actNumber = Math.ceil(completedLevel / ACT.length);
     _finalizeCurrentAct(actNumber);
     currentHabitChoices = _habitChoicesForAct(actNumber);
-    gameState = "actComplete";
+    transitionGameState(GameState.ACT_COMPLETE, { reason: "actCompleted", level: completedLevel });
     overlayTimer = 0;
     stopPanicMelody();
     stopMelody();
@@ -447,7 +462,7 @@ function completeScoredLevel() {
 
 function runProgressLabel() {
   if (runMode === "endless") return "Уровень " + level + " · Endless";
-  const completed = gameState === "win" ? RUN.campaignLevels : Math.max(0, level - 1);
+  const completed = gameState === GameState.WIN ? RUN.campaignLevels : Math.max(0, level - 1);
   return "Пройдено " + completed + "/" + RUN.campaignLevels + " · Акт " +
     Math.min(5, Math.floor(completed / ACT.length) + 1) + "/5";
 }

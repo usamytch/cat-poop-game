@@ -315,12 +315,12 @@ function stopPanicMelody() { _stopAllMusic(); }
 function setMusicPressureStage(stage) {
   stage=clamp(Math.floor(stage || 0),0,3);
   _musicPressureStage=stage;
-  if (_audioPaused || typeof gameState==="undefined" || gameState!=="playing") return;
+  if (_audioPaused || typeof gameState === "undefined" || gameState !== GameState.PLAYING) return;
   _transitionMusic(_modeForPressureStage(stage),true);
 }
 
 function syncLocationMelody() {
-  if (typeof gameState==="undefined" || gameState!=="playing") return;
+  if (typeof gameState === "undefined" || gameState !== GameState.PLAYING) return;
   const mode=_modeForPressureStage(_musicPressureStage);
   const locationKey=typeof currentLocation!=="undefined" ? currentLocation.key : "hall";
   if (_musicChannel && _musicChannel.theme.key===locationKey && _musicChannel.mode===mode) {
@@ -387,7 +387,7 @@ function resumeAudio() {
   }
   if (_audioMaster) _fadeParam(_audioMaster.gain,muted ? 0.001 : 1,0.04);
   if (_musicChannel) _scheduleMusicTimer(0);
-  else if (typeof gameState!=="undefined" && gameState==="playing") {
+  else if (typeof gameState !== "undefined" && gameState === GameState.PLAYING) {
     _transitionMusic(_modeForPressureStage(_musicPressureStage),false);
   }
 }
@@ -398,7 +398,7 @@ function toggleMute() {
   _audioMaster.gain.cancelScheduledValues(ac.currentTime);
   _audioMaster.gain.setValueAtTime(Math.max(0.001,_audioMaster.gain.value || 1),ac.currentTime);
   _audioMaster.gain.linearRampToValueAtTime(muted ? 0.001 : 1,ac.currentTime+0.04);
-  if (!muted && typeof gameState!=="undefined" && gameState==="playing" && !_musicChannel) {
+  if (!muted && typeof gameState !== "undefined" && gameState === GameState.PLAYING && !_musicChannel) {
     _transitionMusic(_modeForPressureStage(_musicPressureStage),false);
   }
 }

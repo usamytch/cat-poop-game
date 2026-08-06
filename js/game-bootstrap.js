@@ -1,10 +1,23 @@
 import { GameClock } from "./game-clock.js";
+import { installGameStateRuntime } from "./game-state.js";
+import { installGameEventsRuntime } from "./game-events.js";
 
-// Первый ESM-остров проекта. Пока остальные файлы остаются classic scripts,
-// bootstrap публикует одну явную границу и только затем загружает game.js.
+// Переходный ESM bootstrap: новые runtime-границы принадлежат модулям, а
+// classic scripts получают совместимые globals до запуска игрового цикла.
 globalThis.GameClock = GameClock;
+installGameStateRuntime(globalThis);
+installGameEventsRuntime(globalThis);
 
-const gameScript = document.createElement("script");
-gameScript.src = "js/game.js?v=17";
-gameScript.async = false;
-document.body.appendChild(gameScript);
+function loadClassicScript(src) {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = src;
+    script.async = false;
+    script.onload = resolve;
+    script.onerror = () => reject(new Error(`Failed to load ${src}`));
+    document.body.appendChild(script);
+  });
+}
+
+await loadClassicScript("js/game-event-handlers.js?v=1");
+await loadClassicScript("js/game.js?v=18");

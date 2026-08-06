@@ -166,7 +166,8 @@ function drawPanicBackdropEffects() {
 function draw() {
   // В игровом мире визуальные циклы идут по simulation clock и замирают на паузе.
   // Меню и финальные экраны продолжают использовать wall clock.
-  _now = (gameState === "playing" || gameState === "paused" || gameState === "lifeLost")
+  _now = (gameState === GameState.PLAYING || gameState === GameState.PAUSED ||
+          gameState === GameState.LIFE_LOST)
     ? simulationTimeMs
     : Date.now();
 
@@ -174,9 +175,9 @@ function draw() {
   ctx.clearRect(0,0,WORLD.width,WORLD.height);
 
   const _urgeRatio = player.urge / player.maxUrge;
-  const _inPanic = gameState === "playing" && urgencyFeedbackStage > 0;
+  const _inPanic = gameState === GameState.PLAYING && urgencyFeedbackStage > 0;
 
-  if (gameState === "start") {
+  if (gameState === GameState.START) {
     drawStartScreen();
     if (IS_MOBILE) drawTouchControls();
     return;
@@ -228,11 +229,11 @@ function draw() {
   drawLocationRuleBanner();
   drawTutorialGuidance();
 
-  if (gameState !== "playing" && gameState !== "start") drawOverlay();
+  if (gameState !== GameState.PLAYING && gameState !== GameState.START) drawOverlay();
   if (IS_MOBILE) drawTouchControls();
 
   // Debug: steering overlay (Shift+G) — поверх всего, только в playing
-  if (gameState === "playing") _drawSteeringDebug();
+  if (gameState === GameState.PLAYING) _drawSteeringDebug();
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 }

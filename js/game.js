@@ -3,7 +3,6 @@
 // ==========================================
 
 // ===== СОСТОЯНИЕ =====
-let gameState = "start";
 let score = 0;
 let level = 1;
 let difficulty = "normal";
@@ -62,12 +61,12 @@ function debugJumpToLevel(targetLevel, forcedLocationKey) {
 }
 
 function pauseGame(reason = "manual") {
-  if (gameState === "paused") return false;
-  if (gameState !== "playing" && gameState !== "lifeLost") return false;
+  if (gameState === GameState.PAUSED) return false;
+  if (gameState !== GameState.PLAYING && gameState !== GameState.LIFE_LOST) return false;
 
   pausedFromState = gameState;
   pauseReason = reason;
-  gameState = "paused";
+  transitionGameState(GameState.PAUSED, { reason });
   clearInputState();
   resetSimulationClock();
   pauseAudio();
@@ -75,9 +74,10 @@ function pauseGame(reason = "manual") {
 }
 
 function resumeGame() {
-  if (gameState !== "paused") return false;
+  if (gameState !== GameState.PAUSED) return false;
 
-  gameState = pausedFromState || "playing";
+  const resumeState = pausedFromState || GameState.PLAYING;
+  transitionGameState(resumeState, { reason: "resume", pauseReason });
   pausedFromState = null;
   pauseReason = "";
   clearInputState();
@@ -192,27 +192,27 @@ function _targetAt(targets, x, y) {
 }
 
 function getScreenUiTargets() {
-  if (gameState === "start") {
+  if (gameState === GameState.START) {
     return [
       ...START_MENU_LAYOUT.modes,
       ...START_MENU_LAYOUT.formats,
       START_MENU_LAYOUT.play,
     ];
   }
-  if (gameState === "actComplete") {
+  if (gameState === GameState.ACT_COMPLETE) {
     return currentHabitChoices.length === 0
       ? [SCREEN_UI_LAYOUT.actContinue]
       : SCREEN_UI_LAYOUT.actHabits.slice(0, currentHabitChoices.length);
   }
-  if (gameState === "paused") {
+  if (gameState === GameState.PAUSED) {
     return isTutorialActive()
       ? [SCREEN_UI_LAYOUT.pauseResume, SCREEN_UI_LAYOUT.pauseExitTutorial]
       : [SCREEN_UI_LAYOUT.pauseResume];
   }
-  if (gameState === "lifeLost") return [SCREEN_UI_LAYOUT.lifeLostContinue];
-  if (gameState === "tutorialComplete") return [SCREEN_UI_LAYOUT.tutorialContinue];
-  if (gameState === "win" || gameState === "lose" ||
-      gameState === "caught" || gameState === "accident") {
+  if (gameState === GameState.LIFE_LOST) return [SCREEN_UI_LAYOUT.lifeLostContinue];
+  if (gameState === GameState.TUTORIAL_COMPLETE) return [SCREEN_UI_LAYOUT.tutorialContinue];
+  if (gameState === GameState.WIN || gameState === GameState.LOSE ||
+      gameState === GameState.CAUGHT || gameState === GameState.ACCIDENT) {
     return [SCREEN_UI_LAYOUT.replay, SCREEN_UI_LAYOUT.menu];
   }
   return [];
@@ -224,7 +224,7 @@ function getScreenUiTargetAt(x, y) {
 
 function isScreenUiTargetEnabled(target) {
   if (!target) return false;
-  if (gameState === "start") return _isStartMenuTargetEnabled(target);
+  if (gameState === GameState.START) return _isStartMenuTargetEnabled(target);
   if (target.type === "habit") return !!currentHabitChoices[target.index];
   return true;
 }
@@ -257,7 +257,7 @@ function activateScreenUiTarget(target) {
     const replayRunSeed = globalSeed;
     startGame(replayRunSeed);
   } else if (target.type === "menu") {
-    gameState = "start";
+    transitionGameState(GameState.START, { reason: "menu" });
   } else {
     return false;
   }
@@ -289,14 +289,14 @@ canvas.addEventListener("click", event => {
 // ===== КЛАВИШИ =====
 const keys = {};
 window.addEventListener("keydown", e => {
-  if ((e.key === "q" || e.key === "Q") && gameState === "paused" && isTutorialActive()) {
+  if ((e.key === "q" || e.key === "Q") && gameState === GameState.PAUSED && isTutorialActive()) {
     e.preventDefault();
     exitTutorialToMenu();
     return;
   }
   if (e.key === "Escape" || e.key === "p" || e.key === "P") {
     e.preventDefault();
-    if (gameState === "paused") resumeGame();
+    if (gameState === GameState.PAUSED) resumeGame();
     else pauseGame("manual");
     return;
   }
@@ -313,7 +313,7 @@ window.addEventListener("keydown", e => {
     toggleMute();
     return;
   }
-  if (gameState === "start") {
+  if (gameState === GameState.START) {
     if (e.key === "1") { _setStartMenuMode("tutorial"); startMenuFocus = "mode"; }
     if (e.key === "2") { _setStartMenuMode("normal"); startMenuFocus = "mode"; }
     if (e.key === "3") { _setStartMenuMode("chaos"); startMenuFocus = "mode"; }
@@ -356,7 +356,7 @@ window.addEventListener("keydown", e => {
       level = 20;
       startGame();
     }
-  } else if (gameState === "playing") {
+  } else if (gameState === GameState.PLAYING) {
     if (e.key === " " || e.key === "x" || e.key === "X") shootPoop();
     // Debug/QA: Shift+T — перейти к следующему экрану активного обучения.
     if (e.key === "T" && isTutorialActive()) { completeTutorialStage(); return; }
@@ -412,25 +412,28 @@ window.addEventListener("keydown", e => {
       owner.activate();
       levelMessageTimer = 180;
     }
-  } else if (gameState === "lifeLost") {
+  } else if (gameState === GameState.LIFE_LOST) {
     // Enter/пробел — пропустить ожидание и сразу возобновить
     if (e.key === "Enter" || e.key === " ") respawnPlayer();
-  } else if (gameState === "paused") {
+  } else if (gameState === GameState.PAUSED) {
     if (e.key === "Enter" || e.key === " ") resumeGame();
-  } else if (gameState === "tutorialComplete") {
+  } else if (gameState === GameState.TUTORIAL_COMPLETE) {
     if (e.key === "Enter" || e.key === " ") finishTutorialToMenu();
-  } else if (gameState === "actComplete") {
+  } else if (gameState === GameState.ACT_COMPLETE) {
     if (e.key === "1") chooseActHabit(0);
     if (e.key === "2") chooseActHabit(1);
     if (e.key === "3") chooseActHabit(2);
     if ((e.key === "Enter" || e.key === " ") && currentHabitChoices.length === 0) chooseActHabit(0);
-  } else if (gameState === "win" || gameState === "lose" || gameState === "caught" || gameState === "accident") {
+  } else if (gameState === GameState.WIN || gameState === GameState.LOSE ||
+             gameState === GameState.CAUGHT || gameState === GameState.ACCIDENT) {
     if (e.key === "r" || e.key === "R") {
       const replayRunSeed = globalSeed;
       startGame(replayRunSeed);
       return;
     }
-    if (e.key === "Enter" || e.key === " ") { gameState = "start"; }
+    if (e.key === "Enter" || e.key === " ") {
+      transitionGameState(GameState.START, { reason: "terminalEnter" });
+    }
   }
 });
 window.addEventListener("keyup", e => { keys[e.key] = false; });
@@ -460,7 +463,7 @@ function startGame(seedOverride = null) {
   pausedFromState = null; pauseReason = "";
   simulationTimeMs = 0;
   resetSimulationClock();
-  gameState = "playing";
+  transitionGameState(GameState.PLAYING, { reason: "startGame" });
   if (gameMode === "tutorial") {
     startTutorial();
   } else {
@@ -492,21 +495,21 @@ function respawnPlayer() {
   resetFeedbackState();
   owner.activate();
   sndMeow();
-  gameState = "playing";
+  transitionGameState(GameState.PLAYING, { reason: "respawn" });
   startMelody();
 }
 
 // ===== ОБНОВЛЕНИЕ =====
 function update() {
-  if (gameState === "paused") return;
-  if (gameState === "lifeLost") {
+  if (gameState === GameState.PAUSED) return;
+  if (gameState === GameState.LIFE_LOST) {
     updateOverlayParticles();
     updateComboPopups();
     lifeLostTimer--;
     if (lifeLostTimer <= 0) respawnPlayer();
     return;
   }
-  if (gameState !== "playing") {
+  if (gameState !== GameState.PLAYING) {
     updateOverlayParticles();
     updateComboPopups();
     overlayTimer++;

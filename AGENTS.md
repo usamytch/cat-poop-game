@@ -36,7 +36,10 @@ read_file("README.md")
 | Файл | Ответственность |
 |---|---|
 | [`js/game-clock.js`](js/game-clock.js) | ES module: fixed timestep, catch-up/drop counters |
-| [`js/game-bootstrap.js`](js/game-bootstrap.js) | Переходный ESM bootstrap перед classic `game.js` |
+| [`js/game-state.js`](js/game-state.js) | ES module: единый GameState и проверяемый граф переходов |
+| [`js/game-events.js`](js/game-events.js) | ES module: синхронные доменные события игры |
+| [`js/game-event-handlers.js`](js/game-event-handlers.js) | HUD/audio/tutorial-реакции на игровые события |
+| [`js/game-bootstrap.js`](js/game-bootstrap.js) | Переходный ESM bootstrap runtime-границ перед classic `game.js` |
 | [`js/config.js`](js/config.js) | Только константы: WORLD, DIFF, GRID, BONUS_TYPES, каталоги |
 | [`js/utils.js`](js/utils.js) | Утилиты: RNG, clamp, коллизии, drawSprite, rrect, setFont |
 | [`js/melody-data.js`](js/melody-data.js) | Данные нот мелодии (_MELODY_NOTES, _BPM, _E, _S, _MELODY_DUR) |

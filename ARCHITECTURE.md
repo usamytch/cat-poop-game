@@ -503,6 +503,32 @@ steps/sec** в обычной и DFS-сцене. Unit-тесты закрепл�
 - Web Audio master плавно уходит в тишину за 40 ms, затем `AudioContext` приостанавливается; при продолжении сохраняются тема и позиция музыкального clock.
 - На touch-устройствах центральная кнопка продолжает поставленную на паузу игру.
 
+### GameState machine и доменные события
+
+[`js/game-state.js`](js/game-state.js) — единственный владелец текущего
+`GameState`. Он задаёт полный набор состояний и допустимый граф переходов;
+runtime меняет состояние только через `transitionGameState(next, metadata)`.
+Невозможный переход выбрасывает ошибку сразу. Глобальный `gameState` сохранён
+как совместимый accessor для тестов и поэтапной миграции чтения в classic
+scripts, но production-код больше не присваивает ему значения напрямую.
+Чтения также используют `GameState.*`, поэтому новые состояния не размножают
+строковые литералы по renderer/input/audio-модулям.
+
+[`js/game-events.js`](js/game-events.js) предоставляет синхронную и
+детерминированную шину четырёх событий:
+
+| Событие | Источник | Payload-контракт |
+|---|---|---|
+| `hit` | подтверждённая коллизия с хозяином | combo, urge до/после, позиция, score/level |
+| `bonusPicked` | успешное применение бонуса | тип, результат эффекта, позиция и detour/risky |
+| `panicStarted` | переход calm → первая panic-ступень | stage, точный ratio, level |
+| `levelCompleted` | завершённый tutorial/scored уровень | level, urge, score, act/run outcome, seed |
+
+Emitter-модули отвечают только за gameplay-мутации. Отдельный
+[`js/game-event-handlers.js`](js/game-event-handlers.js) подписывает HUD,
+audio и tutorial-реакции. Поэтому будущая локальная телеметрия или replay-log
+добавляются новой подпиской, без изменения `player.js`/`projectiles.js`.
+
 ---
 
 ## 🏗️ Технологии
@@ -532,7 +558,10 @@ cat-poop-game/
 ├── AGENTS.md           # Гайд для агентов: карта модулей, чеклист, правила git
 ├── js/
 │   ├── game-clock.js   # ES module: fixed timestep, catch-up/drop metrics
-│   ├── game-bootstrap.js # ESM-мост перед загрузкой classic game.js
+│   ├── game-state.js   # ES module: GameState и валидируемые переходы
+│   ├── game-events.js  # ES module: hit/bonus/panic/level события
+│   ├── game-event-handlers.js # Presentation/audio/tutorial adapters
+│   ├── game-bootstrap.js # ESM-мост runtime-границ перед classic game.js
 │   ├── config.js       # Только константы: WORLD, DIFF, GRID, BONUS_TYPES, каталоги
 │   ├── utils.js        # Утилиты: RNG, clamp, коллизии, drawSprite, rrect, setFont
 │   ├── performance.js  # Отключённый по умолчанию browser benchmark frame pacing и CPU
@@ -556,6 +585,9 @@ cat-poop-game/
 │   └── game.js         # Canvas init, состояние, ввод, игровой цикл
 ├── tests/
 │   ├── game-clock.test.js   # Чистый контракт часов на 30/60/120/144 FPS
+│   ├── game-state.test.js   # Граф переходов, metadata и compat accessor
+│   ├── game-events.test.js  # Синхронность, подписки и payload envelope
+│   ├── architecture-boundaries.test.js # Запрет обхода новых runtime-границ
 │   ├── setup.js              # Моки + loadGame() + resetGameState() + hitOwner()
 │   ├── audio.test.js         # Web Audio моки, выбор тем, reverse panic, эффекты
 │   ├── feedback.test.js      # Panic-гистерезис, hit-stop и visual/collision размеры
@@ -581,6 +613,7 @@ cat-poop-game/
 │   ├── performance.test.js   # opt-in browser benchmark: интервалы, CPU, длинные кадры
 │   └── integration/
 │       ├── combo-flow.test.js
+│       ├── game-events-flow.test.js
 │       ├── urge-flow.test.js
 │       ├── play-feel-regression.test.js
 │       └── level-progression.test.js
@@ -603,6 +636,9 @@ npm run test:monte-carlo
 | Файл | Что покрыто |
 |---|---|
 | `tests/game-clock.test.js` | fixed-step contract, catch-up/drop metrics и валидация конфигурации |
+| `tests/game-state.test.js` | допустимые/запрещённые переходы, metadata, подписки и compat accessor |
+| `tests/game-events.test.js` | синхронная доставка, unsubscribe/once и проверка event contracts |
+| `tests/architecture-boundaries.test.js` | отсутствие прямых state writes и presentation-вызовов в emitters |
 | `tests/audio.test.js` | Web Audio моки, звуковые эффекты, мелодия |
 | `tests/feedback.test.js` | Сенсорные ступени, гистерезис, hit-stop и неизменная collision-геометрия |
 | `tests/math.test.js` | `clamp`, RNG, `rectsOverlap`, `circleRect` |
@@ -626,6 +662,7 @@ npm run test:monte-carlo
 | `tests/tutorial.test.js` | фиксированные карты, правила этапов, checkpoint, panic и отсутствие записи статистики |
 | `tests/performance.test.js` | сбор frame intervals, CPU update+draw и счётчики длинных кадров |
 | `tests/integration/combo-flow.test.js` | полный флоу 3 попаданий → бегство → очистка |
+| `tests/integration/game-events-flow.test.js` | gameplay → event → HUD/audio adapter для четырёх доменных событий |
 | `tests/integration/urge-flow.test.js` | рост срочности, таблетка, авария, паника |
 | `tests/integration/play-feel-regression.test.js` | повторяемые сценарии play-feel: открытое преследование, подвал, паника, комбо |
 | `tests/integration/level-progression.test.js` | прогресс уровней, активация хозяина |

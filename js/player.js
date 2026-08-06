@@ -151,11 +151,11 @@ const player = {
       lives--;
       recordRunLifeLost();
       if (lives <= 0) {
-        gameState = "accident";
+        transitionGameState(GameState.ACCIDENT, { reason: "accident", lives });
         overlayTimer = 0;
         sndLose();
       } else {
-        gameState = "lifeLost";
+        transitionGameState(GameState.LIFE_LOST, { reason: "accident", lives });
         lifeLostTimer = 150; // 2.5 сек при 60fps
         lifeLostReason = "accident";
         sndLifeLost();
@@ -182,8 +182,14 @@ const player = {
         sndLitterComplete();
         poopProgress = 0; isPooping = false; litterCueStep = -1;
         if (isTutorialActive()) {
-          spawnConfetti(litterBox.x+litterBox.width/2, litterBox.y+litterBox.height/2);
-          sndWin();
+          gameEvents.emit(GameEvent.LEVEL_COMPLETED, {
+            tutorial: true,
+            tutorialStage: tutorialState.stage,
+            level,
+            urgeAtFinish: this.urge,
+            x: litterBox.x + litterBox.width / 2,
+            y: litterBox.y + litterBox.height / 2,
+          });
           completeTutorialStage();
           return;
         }
@@ -201,11 +207,19 @@ const player = {
       if (!b.alive) continue;
       const br = {x:b.x-20, y:b.y-20, width:40, height:40};
       if (rectsOverlap(pr, br)) {
-        applyBonus(b.type);
-        recordRiskyBonusPickup(b);
-        tutorialOnBonusPicked(b.type);
+        const result = applyBonus(b.type);
+        if (!result) continue;
         b.alive = false;
-        sndPickup();
+        gameEvents.emit(GameEvent.BONUS_PICKED, {
+          ...result,
+          playerX: this.x + this.size / 2,
+          playerY: this.y,
+          bonusX: b.x,
+          bonusY: b.y,
+          detour: Number.isFinite(b.detour) ? b.detour : 0,
+          risky: !!b.risky,
+          level,
+        });
       }
     }
 

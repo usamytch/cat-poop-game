@@ -35,10 +35,10 @@ describe('applyBonus("fish")', () => {
     expect(yarnFreezeTimer).toBe(0);
   });
 
-  it('adds a popup with text containing "Ускорение!"', () => {
-    applyBonus('fish');
-    expect(comboPopups.length).toBeGreaterThan(0);
-    expect(comboPopups[comboPopups.length - 1].text).toContain('Ускорение!');
+  it('returns gameplay effect data without mutating HUD directly', () => {
+    const result = applyBonus('fish');
+    expect(result).toEqual({ type: 'fish', durationTicks: 300 });
+    expect(comboPopups).toHaveLength(0);
   });
 });
 
@@ -55,10 +55,10 @@ describe('applyBonus("yarn")', () => {
     expect(speedBoostTimer).toBe(0);
   });
 
-  it('adds a popup with text containing "Стоп хозяин!"', () => {
-    applyBonus('yarn');
-    expect(comboPopups.length).toBeGreaterThan(0);
-    expect(comboPopups[comboPopups.length - 1].text).toContain('Стоп хозяин!');
+  it('returns gameplay effect data for the bonusPicked event', () => {
+    const result = applyBonus('yarn');
+    expect(result).toEqual({ type: 'yarn', durationTicks: 300 });
+    expect(comboPopups).toHaveLength(0);
   });
 });
 
@@ -82,10 +82,10 @@ describe('applyBonus("pill")', () => {
     expect(player.urge).toBeCloseTo(70);
   });
 
-  it('adds a popup with text containing "-30% срочности!"', () => {
-    applyBonus('pill');
-    expect(comboPopups.length).toBeGreaterThan(0);
-    expect(comboPopups[comboPopups.length - 1].text).toContain('-30% срочности!');
+  it('returns the applied reduction without presentation metadata', () => {
+    const result = applyBonus('pill');
+    expect(result).toEqual({ type: 'pill', reductionPct: 30 });
+    expect(comboPopups).toHaveLength(0);
   });
 });
 
@@ -133,18 +133,18 @@ describe('applyBonus("pill") — level-aware reduction', () => {
     expect(player.urge).toBeCloseTo(50);
   });
 
-  it('popup text shows correct percentage on level 7', () => {
+  it('reports the correct reduction percentage on level 7', () => {
     level = 7;
     player.urge = 100;
-    applyBonus('pill');
-    expect(comboPopups[comboPopups.length - 1].text).toContain('40%');
+    const result = applyBonus('pill');
+    expect(result.reductionPct).toBe(40);
   });
 
-  it('popup text shows correct percentage on level 10', () => {
+  it('reports the correct reduction percentage on level 10', () => {
     level = 10;
     player.urge = 100;
-    applyBonus('pill');
-    expect(comboPopups[comboPopups.length - 1].text).toContain('50%');
+    const result = applyBonus('pill');
+    expect(result.reductionPct).toBe(50);
   });
 });
 
@@ -180,15 +180,16 @@ describe('applyBonus("life")', () => {
     expect(yarnFreezeTimer).toBe(0);
   });
 
-  it('adds a popup with text containing "+1 жизнь!"', () => {
-    applyBonus('life');
-    expect(comboPopups.length).toBeGreaterThan(0);
-    expect(comboPopups[comboPopups.length - 1].text).toContain('+1 жизнь!');
+  it('reports the life delta without mutating HUD', () => {
+    const result = applyBonus('life');
+    expect(result).toEqual({ type: 'life', livesBefore: 3, livesAfter: 4 });
+    expect(comboPopups).toHaveLength(0);
   });
 
-  it('popup color is #ef9a9a', () => {
-    applyBonus('life');
-    expect(comboPopups[comboPopups.length - 1].color).toBe('#ef9a9a');
+  it('reports a capped life delta', () => {
+    lives = 9;
+    const result = applyBonus('life');
+    expect(result).toEqual({ type: 'life', livesBefore: 9, livesAfter: 9 });
   });
 });
 
@@ -217,15 +218,15 @@ describe('applyBonus("catnip")', () => {
     expect(player.urge).toBe(50);
   });
 
-  it('adds a popup with text containing "Хозяин ушёл!"', () => {
-    applyBonus('catnip');
-    expect(comboPopups.length).toBeGreaterThan(0);
-    expect(comboPopups[comboPopups.length - 1].text).toContain('Хозяин ушёл!');
+  it('returns gameplay effect data without mutating HUD directly', () => {
+    const result = applyBonus('catnip');
+    expect(result).toEqual({ type: 'catnip', durationTicks: 600 });
+    expect(comboPopups).toHaveLength(0);
   });
 
-  it('popup color is #80cbc4', () => {
-    applyBonus('catnip');
-    expect(comboPopups[comboPopups.length - 1].color).toBe('#80cbc4');
+  it('does not expose presentation styling in gameplay data', () => {
+    const result = applyBonus('catnip');
+    expect(result).not.toHaveProperty('popupColor');
   });
 
   it('stacking catnip resets timer to 600', () => {

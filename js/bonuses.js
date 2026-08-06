@@ -10,26 +10,27 @@ let catnipTimer = 0;  // хозяин уходит в угол и игнорир
 function applyBonus(type) {
   if (type === "fish") {
     speedBoostTimer = Math.round(300 * getRunBonusDurationScale());
-    comboPopups.push({x:player.x+player.size/2, y:player.y-20, text:"🐟 Ускорение!", timer:80, color:"#4fc3f7"});
+    return { type, durationTicks: speedBoostTimer };
   } else if (type === "yarn") {
     yarnFreezeTimer = Math.round(300 * getRunBonusDurationScale());
-    comboPopups.push({x:player.x+player.size/2, y:player.y-20, text:"🧶 Стоп хозяин!", timer:80, color:"#ce93d8"});
+    return { type, durationTicks: yarnFreezeTimer };
   } else if (type === "pill") {
     // На поздних уровнях таблетка снижает срочность сильнее:
     // уровни 1–6: -30%, уровни 7–9: -40%, уровни 10+: -50%
     const reduction = level >= 10 ? 0.5 : level >= 7 ? 0.4 : 0.3;
     player.urge = clamp(player.urge * (1 - reduction), 0, player.maxUrge);
-    const pct = Math.round(reduction * 100);
-    comboPopups.push({x:player.x+player.size/2, y:player.y-20, text:`💊 -${pct}% срочности!`, timer:80, color:"#a5d6a7"});
+    return { type, reductionPct: Math.round(reduction * 100) };
   } else if (type === "life") {
     // Бонус жизни — только на уровне 5+, максимум 9 жизней
+    const livesBefore = lives;
     lives = Math.min(lives + 1, 9);
-    comboPopups.push({x:player.x+player.size/2, y:player.y-20, text:"❤️ +1 жизнь!", timer:80, color:"#ef9a9a"});
+    return { type, livesBefore, livesAfter: lives };
   } else if (type === "catnip") {
     // Котовник: хозяин уходит в дальний угол на 10 секунд и игнорирует кота
     catnipTimer = Math.round(600 * getRunBonusDurationScale());
-    comboPopups.push({x:player.x+player.size/2, y:player.y-20, text:"🌿 Хозяин ушёл!", timer:80, color:"#80cbc4"});
+    return { type, durationTicks: catnipTimer };
   }
+  return null;
 }
 
 function updateBonuses() {

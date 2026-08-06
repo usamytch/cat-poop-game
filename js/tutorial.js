@@ -254,7 +254,7 @@ function completeTutorialStage() {
   localStorage.setItem(TUTORIAL_STORAGE_KEY, "1");
   gameMode = "normal";
   difficulty = "normal";
-  gameState = "tutorialComplete";
+  transitionGameState(GameState.TUTORIAL_COMPLETE, { reason: "tutorialFinished" });
   stopPanicMelody();
   stopMelody();
   return true;
@@ -266,7 +266,7 @@ function exitTutorialToMenu() {
   tutorialState.completed = false;
   pausedFromState = null;
   pauseReason = "";
-  gameState = "start";
+  transitionGameState(GameState.START, { reason: "tutorialExit" });
   gameMode = localStorage.getItem(TUTORIAL_STORAGE_KEY) === "1" ? "normal" : "tutorial";
   difficulty = gameMode === "chaos" ? "chaos" : "normal";
   clearInputState();
@@ -282,12 +282,12 @@ function finishTutorialToMenu() {
   tutorialState.completed = false;
   gameMode = "normal";
   difficulty = "normal";
-  gameState = "start";
+  transitionGameState(GameState.START, { reason: "tutorialAcknowledged" });
   resetSimulationClock();
 }
 
 function updateTutorial() {
-  if (!isTutorialActive() || gameState !== "playing") return;
+  if (!isTutorialActive() || gameState !== GameState.PLAYING) return;
 
   tutorialState.stageTicks++;
   if (tutorialState.bannerTimer > 0) tutorialState.bannerTimer--;

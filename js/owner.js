@@ -915,11 +915,11 @@ const owner = {
       lives--;
       recordRunLifeLost();
       if (lives <= 0) {
-        gameState = "caught";
+        transitionGameState(GameState.CAUGHT, { reason: "caught", lives });
         overlayTimer = 0;
         sndHit(); sndLose();
       } else {
-        gameState = "lifeLost";
+        transitionGameState(GameState.LIFE_LOST, { reason: "caught", lives });
         lifeLostTimer = 150;
         lifeLostReason = "caught";
         sndHit(); sndLifeLost();

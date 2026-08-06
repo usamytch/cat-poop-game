@@ -89,13 +89,13 @@ if (IS_MOBILE) {
         continue;
       }
 
-      if (gameState === "playing" && inCircle(x, y, BTN_PAUSE.cx, BTN_PAUSE.cy, BTN_PAUSE.r)) {
+      if (gameState === GameState.PLAYING && inCircle(x, y, BTN_PAUSE.cx, BTN_PAUSE.cy, BTN_PAUSE.r)) {
         pauseGame("manual");
         continue;
       }
 
       // Джойстик
-      if (gameState === "playing" &&
+      if (gameState === GameState.PLAYING &&
           inCircle(x, y, JOY.cx, JOY.cy, JOY.outerR + 20) && JOY.touchId === null) {
         JOY.active  = true;
         JOY.touchId = touch.identifier;
@@ -106,7 +106,7 @@ if (IS_MOBILE) {
       }
 
       // Кнопка выстрела (только во время игры)
-      if (gameState === "playing" && inCircle(x, y, BTN_SHOOT.cx, BTN_SHOOT.cy, BTN_SHOOT.r)) {
+      if (gameState === GameState.PLAYING && inCircle(x, y, BTN_SHOOT.cx, BTN_SHOOT.cy, BTN_SHOOT.r)) {
         BTN_SHOOT.touchId = touch.identifier;
         shootPoop();
         continue;
@@ -114,7 +114,7 @@ if (IS_MOBILE) {
 
       // Все Canvas-кнопки меню и оверлеев используют ту же геометрию,
       // что renderer и мышь.
-      if (gameState !== "playing") {
+      if (gameState !== GameState.PLAYING) {
         const target = getScreenUiTargetAt(x, y);
         if (target) {
           activateScreenUiTarget(target);
@@ -181,7 +181,7 @@ if (IS_MOBILE) {
     ctx.textAlign = "center";
     ctx.fillText(muted ? "🔇" : "🔊", BTN_MUTE.cx, BTN_MUTE.cy + 9);
 
-    if (gameState === "playing") {
+    if (gameState === GameState.PLAYING) {
       ctx.beginPath();
       ctx.arc(BTN_PAUSE.cx, BTN_PAUSE.cy, BTN_PAUSE.r, 0, Math.PI*2);
       ctx.fillStyle = "rgba(30,30,30,0.60)";
@@ -236,7 +236,7 @@ if (IS_MOBILE) {
       ctx.textAlign = "center";
       ctx.fillText(tutorialCanShoot() ? BTN_SHOOT.label : "🔒", BTN_SHOOT.cx, BTN_SHOOT.cy + 13);
 
-    } else if (gameState === "start") {
+    } else if (gameState === GameState.START) {
       // На стартовом mobile-экране renderer оставляет место этой кнопке.
       const play = START_MENU_LAYOUT.play;
       const t = Date.now() * 0.003;

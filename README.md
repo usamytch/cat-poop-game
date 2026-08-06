@@ -108,4 +108,4 @@ npm run test:monte-carlo
 
 ## 🏗️ Технологии
 
-Vanilla JS · нативные ES modules · Canvas 2D · Web Audio API · Vitest · никаких фреймворков
+Vanilla JS · нативные ES modules · GameState machine · доменные события · Canvas 2D · Web Audio API · Vitest · никаких фреймворков

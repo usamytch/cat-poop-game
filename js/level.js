@@ -1712,7 +1712,7 @@ function generateLevel() {
   const progression = getLevelProgression(level);
   currentLevelProgression = progression;
   _selectLevelLocation(progression);
-  if (typeof stats !== "undefined" && typeof gameState !== "undefined" && gameState === "playing" &&
+  if (typeof stats !== "undefined" && typeof gameState !== "undefined" && gameState === GameState.PLAYING &&
       typeof shouldRecordRunStats === "function" && shouldRecordRunStats()) {
     stats.discoverLocation(currentLocation.key);
   }

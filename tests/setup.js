@@ -11,10 +11,14 @@ import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import vm from 'vm';
 import { GameClock } from '../js/game-clock.js';
+import { installGameStateRuntime } from '../js/game-state.js';
+import { installGameEventsRuntime } from '../js/game-events.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..');
 globalThis.GameClock = GameClock;
+installGameStateRuntime(globalThis);
+installGameEventsRuntime(globalThis);
 
 // ===== localStorage mock =====
 const _storage = new Map();
@@ -306,6 +310,7 @@ export function loadGame() {
     'js/owner.js',
     'js/projectiles.js',
     'js/run.js',
+    'js/game-event-handlers.js',
     'js/game.js',
   ];
 
