@@ -341,18 +341,20 @@ function _startPendingLevel() {
   syncLocationMelody();
   owner.activate();
   levelMessageTimer = 180;
-  transitionGameState(GameState.PLAYING, { reason: "actContinued", level });
+  setGameState(GameState.PLAYING, { reason: "actContinued", level });
   startMelody();
 }
 
 function chooseActHabit(index) {
   if (gameState !== GameState.ACT_COMPLETE) return false;
   if (currentHabitChoices.length === 0) {
+    sessionTelemetry.recordAction("actContinue", getSimulationTick());
     _startPendingLevel();
     return true;
   }
   const habit = currentHabitChoices[index];
   if (!habit) return false;
+  sessionTelemetry.recordAction("habit", getSimulationTick(), { index });
   selectedHabitKeys.push(habit.key);
   _startPendingLevel();
   return true;
@@ -417,6 +419,7 @@ function completeScoredLevel() {
   const actEnded = completedLevel % ACT.length === 0;
   const runCompleted = runMode === "campaign" && completedLevel >= RUN.campaignLevels;
   gameEvents.emit(GameEvent.LEVEL_COMPLETED, {
+    tick: getSimulationTick(),
     tutorial: false,
     level: completedLevel,
     earnedScore: earned,
@@ -434,7 +437,7 @@ function completeScoredLevel() {
   if (runCompleted) {
     _finalizeCurrentAct(Math.ceil(completedLevel / ACT.length));
     _completeCampaign();
-    transitionGameState(GameState.WIN, { reason: "campaignCompleted", level: completedLevel });
+    setGameState(GameState.WIN, { reason: "campaignCompleted", level: completedLevel });
     overlayTimer = 0;
     stopPanicMelody();
     stopMelody();
@@ -446,7 +449,7 @@ function completeScoredLevel() {
     const actNumber = Math.ceil(completedLevel / ACT.length);
     _finalizeCurrentAct(actNumber);
     currentHabitChoices = _habitChoicesForAct(actNumber);
-    transitionGameState(GameState.ACT_COMPLETE, { reason: "actCompleted", level: completedLevel });
+    setGameState(GameState.ACT_COMPLETE, { reason: "actCompleted", level: completedLevel });
     overlayTimer = 0;
     stopPanicMelody();
     stopMelody();

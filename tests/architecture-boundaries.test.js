@@ -52,4 +52,28 @@ describe("architecture boundaries", () => {
 
     expect(offenders).toEqual([]);
   });
+
+  it("keeps state transition metadata and validation behind setGameState", () => {
+    const offenders = readdirSync(join(ROOT, "js"))
+      .filter(file => file.endsWith(".js") && file !== "game-state.js" && file !== "game.js")
+      .filter(file => source(`js/${file}`).includes("transitionGameState("));
+
+    expect(offenders).toEqual([]);
+    expect(source("js/game.js").match(/transitionGameState\(/g)).toHaveLength(1);
+  });
+
+  it("keeps local telemetry bounded and free of storage or network writes", () => {
+    const telemetry = source("js/session-telemetry.js");
+    for (const forbidden of ["localStorage", "fetch(", "XMLHttpRequest", "sendBeacon", "WebSocket"]) {
+      expect(telemetry).not.toContain(forbidden);
+    }
+    expect(telemetry).toContain("BoundedRingBuffer");
+  });
+
+  it("does not serialize or snapshot telemetry in the hot update path", () => {
+    const game = source("js/game.js");
+    const updateBody = game.slice(game.indexOf("function update()"), game.indexOf("// ===== ИГРОВОЙ ЦИКЛ"));
+    expect(updateBody).not.toContain("sessionTelemetry.");
+    expect(updateBody).not.toContain("JSON.stringify");
+  });
 });

@@ -151,11 +151,11 @@ const player = {
       lives--;
       recordRunLifeLost();
       if (lives <= 0) {
-        transitionGameState(GameState.ACCIDENT, { reason: "accident", lives });
+        setGameState(GameState.ACCIDENT, { reason: "accident", lives });
         overlayTimer = 0;
         sndLose();
       } else {
-        transitionGameState(GameState.LIFE_LOST, { reason: "accident", lives });
+        setGameState(GameState.LIFE_LOST, { reason: "accident", lives });
         lifeLostTimer = 150; // 2.5 сек при 60fps
         lifeLostReason = "accident";
         sndLifeLost();
@@ -183,6 +183,7 @@ const player = {
         poopProgress = 0; isPooping = false; litterCueStep = -1;
         if (isTutorialActive()) {
           gameEvents.emit(GameEvent.LEVEL_COMPLETED, {
+            tick: getSimulationTick(),
             tutorial: true,
             tutorialStage: tutorialState.stage,
             level,
@@ -211,6 +212,7 @@ const player = {
         if (!result) continue;
         b.alive = false;
         gameEvents.emit(GameEvent.BONUS_PICKED, {
+          tick: getSimulationTick(),
           ...result,
           playerX: this.x + this.size / 2,
           playerY: this.y,

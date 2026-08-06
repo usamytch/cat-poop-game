@@ -33,7 +33,7 @@ function getShotPreview() {
   return { ...aim, clear: hit === null, hit };
 }
 
-function shootPoop() {
+function shootPoop(actionTick = getNextSimulationTick()) {
   if (!tutorialCanShoot()) return;
   if (shootCooldown > 0) return;
   const aim = getShotAim();
@@ -44,6 +44,14 @@ function shootPoop() {
     dy: aim.dy * POOP_SPEED,
     r: POOP_RADIUS, alive: true,
     trail: [],
+  });
+  gameEvents.emit(GameEvent.SHOT_FIRED, {
+    tick: actionTick,
+    level,
+    x: aim.cx,
+    y: aim.cy,
+    dx: aim.dx,
+    dy: aim.dy,
   });
   if (shouldRecordRunStats()) {
     stats.totalPoops++;
@@ -116,6 +124,7 @@ function updatePoops() {
       }
       if (shouldRecordRunStats()) score += 2;
       gameEvents.emit(GameEvent.HIT, {
+        tick: getSimulationTick(),
         x: owner.x + owner.width / 2,
         y: owner.y + owner.height / 2,
         targetX: owner.x,

@@ -188,11 +188,13 @@ describe('touch.js — Canvas-кнопки меню и оверлеев', () => 
     vm.runInThisContext('resumeGame = function() { resumeCalled_btn = true; }');
     vm.runInThisContext('finishTutorialToMenu = function() { finishTutorialCalled_btn = true; }');
     vm.runInThisContext('chooseActHabit = function(index) { chosenHabit_btn = index; }');
+    vm.runInThisContext('downloadSessionTelemetry = function() { exportTelemetryCalled_btn = true; }');
     globalThis.startGameCalled_btn = false;
     globalThis.respawnCalled_btn = false;
     globalThis.resumeCalled_btn = false;
     globalThis.finishTutorialCalled_btn = false;
     globalThis.chosenHabit_btn = -1;
+    globalThis.exportTelemetryCalled_btn = false;
     handlers = loadTouchJS();
   });
 
@@ -204,13 +206,13 @@ describe('touch.js — Canvas-кнопки меню и оверлеев', () => 
 
   it('тап по В МЕНЮ в gameState=win переводит в start', () => {
     setGameVar('gameState', 'win');
-    touchStart(handlers['touchstart'], [makeTouch(740, 567)]);
+    touchStart(handlers['touchstart'], [makeTouch(890, 567)]);
     expect(getGameVar('gameState')).toBe('start');
   });
 
   it('тап по В МЕНЮ в gameState=caught переводит в start', () => {
     setGameVar('gameState', 'caught');
-    touchStart(handlers['touchstart'], [makeTouch(740, 567)]);
+    touchStart(handlers['touchstart'], [makeTouch(890, 567)]);
     expect(getGameVar('gameState')).toBe('start');
   });
 
@@ -234,8 +236,15 @@ describe('touch.js — Canvas-кнопки меню и оверлеев', () => 
 
   it('тап по ПОВТОРИТЬ на финале вызывает startGame()', () => {
     setGameVar('gameState', 'win');
-    touchStart(handlers['touchstart'], [makeTouch(460, 567)]);
+    touchStart(handlers['touchstart'], [makeTouch(310, 567)]);
     expect(globalThis.startGameCalled_btn).toBe(true);
+  });
+
+  it('тап по ЭКСПОРТ JSON вызывает только локальный экспорт', () => {
+    setGameVar('gameState', 'win');
+    touchStart(handlers['touchstart'], [makeTouch(600, 567)]);
+    expect(globalThis.exportTelemetryCalled_btn).toBe(true);
+    expect(globalThis.startGameCalled_btn).toBe(false);
   });
 
   it('тап по карточке привычки выбирает именно эту карточку', () => {

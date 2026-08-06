@@ -12,13 +12,16 @@ import { fileURLToPath } from 'url';
 import vm from 'vm';
 import { GameClock } from '../js/game-clock.js';
 import { installGameStateRuntime } from '../js/game-state.js';
-import { installGameEventsRuntime } from '../js/game-events.js';
+import { GameEvent, installGameEventsRuntime } from '../js/game-events.js';
+import { installSessionTelemetryRuntime } from '../js/session-telemetry.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..');
 globalThis.GameClock = GameClock;
-installGameStateRuntime(globalThis);
-installGameEventsRuntime(globalThis);
+const gameStateMachineRuntime = installGameStateRuntime(globalThis);
+const gameEventsRuntime = installGameEventsRuntime(globalThis);
+const sessionTelemetryRuntime = installSessionTelemetryRuntime(globalThis);
+sessionTelemetryRuntime.attach(gameEventsRuntime, gameStateMachineRuntime, GameEvent);
 
 // ===== localStorage mock =====
 const _storage = new Map();
@@ -152,6 +155,7 @@ global.AudioContext = MockAudioContext;
 // Используйте вместо локальных reset-функций в каждом тестовом файле.
 // Сбрасывает все глобальные переменные к начальным значениям.
 export function resetGameState() {
+  sessionTelemetry.reset();
   // Числовые переменные состояния
   score = 0;
   level = 1;

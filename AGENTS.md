@@ -16,7 +16,7 @@ read_file("README.md")
 Агент обязан прочитать [`README.md`](README.md) и убедиться, что понимает:
 
 - **Геймплей**: механики кота, хозяина, шкалы срочности, лотка
-- **Управление**: клавиши WASD, пробел, M, Enter, 1/2/3
+- **Управление**: клавиши WASD, пробел, M, J, Enter, 1/2/3
 - **Фичи**: паника-режим, оверлеи, бонусы, комбо-система, сложности
 - **Технологии**: Vanilla JS, Canvas 2D, Web Audio API, localStorage, LCG RNG
 - **Структуру файлов**: роль каждого модуля в `js/`
@@ -38,6 +38,7 @@ read_file("README.md")
 | [`js/game-clock.js`](js/game-clock.js) | ES module: fixed timestep, catch-up/drop counters |
 | [`js/game-state.js`](js/game-state.js) | ES module: единый GameState и проверяемый граф переходов |
 | [`js/game-events.js`](js/game-events.js) | ES module: синхронные доменные события игры |
+| [`js/session-telemetry.js`](js/session-telemetry.js) | ES module: локальные bounded-метрики и replay-сценарий |
 | [`js/game-event-handlers.js`](js/game-event-handlers.js) | HUD/audio/tutorial-реакции на игровые события |
 | [`js/game-bootstrap.js`](js/game-bootstrap.js) | Переходный ESM bootstrap runtime-границ перед classic `game.js` |
 | [`js/config.js`](js/config.js) | Только константы: WORLD, DIFF, GRID, BONUS_TYPES, каталоги |

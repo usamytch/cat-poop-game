@@ -142,6 +142,7 @@ describe('run overlays', () => {
     expect(labels).toContain('🔓 ОТКРЫТ ENDLESS');
     expect(labels).toContain('Ранги актов: A  ·  S  ·  B  ·  A  ·  S');
     expect(labels).toContain('↻ ПОВТОРИТЬ');
+    expect(labels).toContain('⇩ ЭКСПОРТ JSON');
     expect(labels).toContain('↩ В МЕНЮ');
   });
 
@@ -161,7 +162,15 @@ describe('run overlays', () => {
     gameState = 'caught';
     drawOverlay();
     expect(drawnLabels()).toContain('↻ ПОВТОРИТЬ');
+    expect(drawnLabels()).toContain('⇩ ЭКСПОРТ JSON');
     expect(drawnLabels()).toContain('↩ В МЕНЮ');
+  });
+
+  it('keeps all terminal actions separated by at least 16px', () => {
+    expect(SCREEN_UI_LAYOUT.exportTelemetry.x -
+      (SCREEN_UI_LAYOUT.replay.x + SCREEN_UI_LAYOUT.replay.w)).toBeGreaterThanOrEqual(16);
+    expect(SCREEN_UI_LAYOUT.menu.x -
+      (SCREEN_UI_LAYOUT.exportTelemetry.x + SCREEN_UI_LAYOUT.exportTelemetry.w)).toBeGreaterThanOrEqual(16);
   });
 
   it('keeps resume and tutorial exit as separate buttons with a 16px gap', () => {

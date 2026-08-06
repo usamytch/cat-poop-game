@@ -507,7 +507,9 @@ steps/sec** в обычной и DFS-сцене. Unit-тесты закрепл�
 
 [`js/game-state.js`](js/game-state.js) — единственный владелец текущего
 `GameState`. Он задаёт полный набор состояний и допустимый граф переходов;
-runtime меняет состояние только через `transitionGameState(next, metadata)`.
+runtime меняет состояние только через `setGameState(next, metadata)`. Этот
+тонкий classic-мост вызывает валидируемый `transitionGameState` и автоматически
+добавляет точный simulation tick в metadata.
 Невозможный переход выбрасывает ошибку сразу. Глобальный `gameState` сохранён
 как совместимый accessor для тестов и поэтапной миграции чтения в classic
 scripts, но production-код больше не присваивает ему значения напрямую.
@@ -515,10 +517,11 @@ scripts, но production-код больше не присваивает ему 
 строковые литералы по renderer/input/audio-модулям.
 
 [`js/game-events.js`](js/game-events.js) предоставляет синхронную и
-детерминированную шину четырёх событий:
+детерминированную шину пяти событий:
 
 | Событие | Источник | Payload-контракт |
 |---|---|---|
+| `shotFired` | успешно созданный снаряд | tick, level, позиция и нормализованное направление |
 | `hit` | подтверждённая коллизия с хозяином | combo, urge до/после, позиция, score/level |
 | `bonusPicked` | успешное применение бонуса | тип, результат эффекта, позиция и detour/risky |
 | `panicStarted` | переход calm → первая panic-ступень | stage, точный ratio, level |
@@ -526,8 +529,26 @@ scripts, но production-код больше не присваивает ему 
 
 Emitter-модули отвечают только за gameplay-мутации. Отдельный
 [`js/game-event-handlers.js`](js/game-event-handlers.js) подписывает HUD,
-audio и tutorial-реакции. Поэтому будущая локальная телеметрия или replay-log
-добавляются новой подпиской, без изменения `player.js`/`projectiles.js`.
+audio и tutorial-реакции.
+
+### Локальная телеметрия и replay
+
+[`js/session-telemetry.js`](js/session-telemetry.js) подписан на ту же event bus
+и на `GameStateMachine`. Он собирает только локальные анонимные данные:
+длительность и urge завершённых уровней, причины потери жизни, точность,
+подборы/detour, panic, tutorial и акты. Сетевых и `localStorage`-записей нет.
+
+Три заранее ограниченных кольцевых буфера хранят события, действия и отчёты
+уровней. При переполнении старые элементы перезаписываются, а JSON помечает
+число отброшенных записей; неполный input log нельзя запустить как replay.
+В обычном simulation tick выполняется только одна дешёвая проверка наличия
+активного replay, а телеметрия пишет данные лишь по событию или изменению ввода.
+
+Кнопка `ЭКСПОРТ JSON` на финале и клавиша `J` скачивают файл вручную. Поля
+`schemaVersion`, seed, режим и actions валидируются; `replaySessionScenario(json)`
+перезапускает забег с тем же seed и применяет движение, выстрелы и выбор
+привычек на записанных simulation ticks. Performance before/after закреплён в
+[`plans/session-telemetry-performance.md`](plans/session-telemetry-performance.md).
 
 ---
 
@@ -560,6 +581,7 @@ cat-poop-game/
 │   ├── game-clock.js   # ES module: fixed timestep, catch-up/drop metrics
 │   ├── game-state.js   # ES module: GameState и валидируемые переходы
 │   ├── game-events.js  # ES module: hit/bonus/panic/level события
+│   ├── session-telemetry.js # ES module: bounded playtest metrics и replay
 │   ├── game-event-handlers.js # Presentation/audio/tutorial adapters
 │   ├── game-bootstrap.js # ESM-мост runtime-границ перед classic game.js
 │   ├── config.js       # Только константы: WORLD, DIFF, GRID, BONUS_TYPES, каталоги
@@ -587,6 +609,7 @@ cat-poop-game/
 │   ├── game-clock.test.js   # Чистый контракт часов на 30/60/120/144 FPS
 │   ├── game-state.test.js   # Граф переходов, metadata и compat accessor
 │   ├── game-events.test.js  # Синхронность, подписки и payload envelope
+│   ├── session-telemetry.test.js # Метрики, schema, bounded 100k soak
 │   ├── architecture-boundaries.test.js # Запрет обхода новых runtime-границ
 │   ├── setup.js              # Моки + loadGame() + resetGameState() + hitOwner()
 │   ├── audio.test.js         # Web Audio моки, выбор тем, reverse panic, эффекты
@@ -614,6 +637,7 @@ cat-poop-game/
 │   └── integration/
 │       ├── combo-flow.test.js
 │       ├── game-events-flow.test.js
+│       ├── session-telemetry-flow.test.js
 │       ├── urge-flow.test.js
 │       ├── play-feel-regression.test.js
 │       └── level-progression.test.js
@@ -638,6 +662,7 @@ npm run test:monte-carlo
 | `tests/game-clock.test.js` | fixed-step contract, catch-up/drop metrics и валидация конфигурации |
 | `tests/game-state.test.js` | допустимые/запрещённые переходы, metadata, подписки и compat accessor |
 | `tests/game-events.test.js` | синхронная доставка, unsubscribe/once и проверка event contracts |
+| `tests/session-telemetry.test.js` | агрегация, JSON/replay validation и bounded soak 100 000 событий |
 | `tests/architecture-boundaries.test.js` | отсутствие прямых state writes и presentation-вызовов в emitters |
 | `tests/audio.test.js` | Web Audio моки, звуковые эффекты, мелодия |
 | `tests/feedback.test.js` | Сенсорные ступени, гистерезис, hit-stop и неизменная collision-геометрия |
@@ -662,7 +687,8 @@ npm run test:monte-carlo
 | `tests/tutorial.test.js` | фиксированные карты, правила этапов, checkpoint, panic и отсутствие записи статистики |
 | `tests/performance.test.js` | сбор frame intervals, CPU update+draw и счётчики длинных кадров |
 | `tests/integration/combo-flow.test.js` | полный флоу 3 попаданий → бегство → очистка |
-| `tests/integration/game-events-flow.test.js` | gameplay → event → HUD/audio adapter для четырёх доменных событий |
+| `tests/integration/game-events-flow.test.js` | gameplay → event → HUD/audio adapter для четырёх presentation-событий |
+| `tests/integration/session-telemetry-flow.test.js` | реальный input/shot/hit/level flow и replay по simulation ticks |
 | `tests/integration/urge-flow.test.js` | рост срочности, таблетка, авария, паника |
 | `tests/integration/play-feel-regression.test.js` | повторяемые сценарии play-feel: открытое преследование, подвал, паника, комбо |
 | `tests/integration/level-progression.test.js` | прогресс уровней, активация хозяина |

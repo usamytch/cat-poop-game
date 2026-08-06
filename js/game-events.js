@@ -3,6 +3,7 @@
 // ==========================================
 
 export const GameEvent = Object.freeze({
+  SHOT_FIRED: "shotFired",
   HIT: "hit",
   BONUS_PICKED: "bonusPicked",
   PANIC_STARTED: "panicStarted",

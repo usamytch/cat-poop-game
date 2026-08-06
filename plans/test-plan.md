@@ -23,6 +23,7 @@ npx vitest run tests/integration/play-feel-regression.test.js
 | `tests/game-clock.test.js` | Чистый fixed-step clock, catch-up/drop counters и 30/60/120/144 FPS |
 | `tests/game-state.test.js` | GameState graph, невозможные переходы и transition metadata |
 | `tests/game-events.test.js` | Контракт синхронной доменной шины событий |
+| `tests/session-telemetry.test.js` | Локальные метрики, JSON/replay и bounded 100 000-event soak |
 | `tests/architecture-boundaries.test.js` | Статическая защита state/event границ от обратного срастания |
 | `tests/audio.test.js` | Web Audio моки, звуковые эффекты, темы локаций, reverse panic |
 | `tests/feedback.test.js` | Pressure/critical/imminent, гистерезис, 3-tick hit-stop и visual/collision размеры |
@@ -45,6 +46,7 @@ npx vitest run tests/integration/play-feel-regression.test.js
 | `tests/hud.test.js` | единая нижняя панель, label `ХОЧЕТСЯ`, effects chips и отсутствие рекорда/mute |
 | `tests/integration/combo-flow.test.js` | полный флоу 3 попаданий |
 | `tests/integration/game-events-flow.test.js` | `hit`, `bonusPicked`, `panicStarted`, `levelCompleted` и их adapters |
+| `tests/integration/session-telemetry-flow.test.js` | production input/events → telemetry export → tick replay |
 | `tests/integration/urge-flow.test.js` | рост срочности, таблетка, авария, паника |
 | `tests/integration/level-progression.test.js` | переход уровней и активация хозяина |
 | `tests/integration/play-feel-regression.test.js` | повторяемые сценарии ощущения игры |
@@ -58,6 +60,8 @@ npx vitest run tests/integration/play-feel-regression.test.js
   production-присваиваний и сравнений со строковыми state literals нет.
 - HUD/audio/tutorial-реакции на попадание, подбор, старт panic и завершение
   уровня подключаются подписками и не живут в gameplay emitters.
+- Телеметрия не пишет в сеть/localStorage, коллекции имеют жёсткие лимиты, а
+  replay принимает только полный валидный сценарий текущей schemaVersion.
 - `getLevelProgression()` делит уровни на 5-уровневые акты, даёт sawtooth-инвариант `L5 > L4`, `L6 < L5`, `L6 > L1`.
 - Обычные локации идут блоками по 5 уровней и повторяются вариантами `II`, `III`, ...
 - В Campaign успешный уровень 25 даёт `win` и не создаёт уровень 26; в разблокированном Endless уровень 25 ведёт к 26-му.

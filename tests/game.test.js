@@ -588,12 +588,12 @@ describe('mouse input on Canvas screens', () => {
     for (const terminalState of ['win', 'lose', 'caught', 'accident']) {
       gameState = terminalState;
       globalSeed = 24680;
-      click(460, 567);
+      click(310, 567);
       expect(gameState).toBe('playing');
       expect(globalSeed).toBe(24680);
 
       gameState = terminalState;
-      click(740, 567);
+      click(890, 567);
       expect(gameState).toBe('start');
     }
   });

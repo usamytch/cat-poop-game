@@ -26,6 +26,7 @@ function updateUrgencyFeedback(ratio) {
   urgencyFeedbackStage = nextStage;
   if (previousStage === 0 && nextStage > 0) {
     gameEvents.emit(GameEvent.PANIC_STARTED, {
+      tick: typeof getSimulationTick === "function" ? getSimulationTick() : 0,
       stage: nextStage,
       ratio,
       level: typeof level === "number" ? level : 1,

@@ -30,6 +30,19 @@ let simulationLastTimestamp = null;
 let simulationAccumulatorMs = 0;
 let droppedSimulationTimeMs = 0;
 let simulationTimeMs = 0;
+let activeReplayScenario = null;
+
+function getSimulationTick() {
+  return Math.max(0, Math.round(simulationTimeMs / SIMULATION_STEP_MS));
+}
+
+function getNextSimulationTick() {
+  return getSimulationTick() + 1;
+}
+
+function setGameState(nextState, metadata = {}) {
+  return transitionGameState(nextState, { tick: getSimulationTick(), ...metadata });
+}
 
 function resetSimulationClock(timestamp = null) {
   gameClock.reset(timestamp);
@@ -43,7 +56,7 @@ function _syncSimulationClockCompatState() {
 }
 
 function clearInputState() {
-  for (const key in keys) keys[key] = false;
+  for (const key in keys) setGameplayInputKey(key, false);
 }
 
 function debugJumpToLevel(targetLevel, forcedLocationKey) {
@@ -66,7 +79,7 @@ function pauseGame(reason = "manual") {
 
   pausedFromState = gameState;
   pauseReason = reason;
-  transitionGameState(GameState.PAUSED, { reason });
+  setGameState(GameState.PAUSED, { reason });
   clearInputState();
   resetSimulationClock();
   pauseAudio();
@@ -77,7 +90,7 @@ function resumeGame() {
   if (gameState !== GameState.PAUSED) return false;
 
   const resumeState = pausedFromState || GameState.PLAYING;
-  transitionGameState(resumeState, { reason: "resume", pauseReason });
+  setGameState(resumeState, { reason: "resume", pauseReason });
   pausedFromState = null;
   pauseReason = "";
   clearInputState();
@@ -108,8 +121,9 @@ const SCREEN_UI_LAYOUT = {
   pauseExitTutorial: { type:"exitTutorial", x:470, y:556, w:260, h:56 },
   lifeLostContinue: { type:"respawn", x:430, y:478, w:340, h:60 },
   tutorialContinue: { type:"finishTutorial", x:420, y:415, w:360, h:60 },
-  replay: { type:"replay", x:340, y:540, w:240, h:54 },
-  menu: { type:"menu", x:620, y:540, w:240, h:54 },
+  replay: { type:"replay", x:190, y:540, w:240, h:54 },
+  exportTelemetry: { type:"exportTelemetry", x:480, y:540, w:240, h:54 },
+  menu: { type:"menu", x:770, y:540, w:240, h:54 },
 };
 
 let startMenuFocus = "mode"; // "mode" | "format" | "play"
@@ -213,7 +227,7 @@ function getScreenUiTargets() {
   if (gameState === GameState.TUTORIAL_COMPLETE) return [SCREEN_UI_LAYOUT.tutorialContinue];
   if (gameState === GameState.WIN || gameState === GameState.LOSE ||
       gameState === GameState.CAUGHT || gameState === GameState.ACCIDENT) {
-    return [SCREEN_UI_LAYOUT.replay, SCREEN_UI_LAYOUT.menu];
+    return [SCREEN_UI_LAYOUT.replay, SCREEN_UI_LAYOUT.exportTelemetry, SCREEN_UI_LAYOUT.menu];
   }
   return [];
 }
@@ -256,8 +270,10 @@ function activateScreenUiTarget(target) {
   } else if (target.type === "replay") {
     const replayRunSeed = globalSeed;
     startGame(replayRunSeed);
+  } else if (target.type === "exportTelemetry") {
+    downloadSessionTelemetry();
   } else if (target.type === "menu") {
-    transitionGameState(GameState.START, { reason: "menu" });
+    setGameState(GameState.START, { reason: "menu" });
   } else {
     return false;
   }
@@ -288,6 +304,68 @@ canvas.addEventListener("click", event => {
 
 // ===== КЛАВИШИ =====
 const keys = {};
+
+function setGameplayInputKey(key, active, tick = getNextSimulationTick()) {
+  const next = !!active;
+  if (Object.prototype.hasOwnProperty.call(keys, key) && !!keys[key] === next) return false;
+  keys[key] = next;
+  sessionTelemetry.recordInput(key, next, tick);
+  return true;
+}
+
+function getSessionTelemetryContext() {
+  return { currentTick: getSimulationTick(), simulationHz: SIMULATION_HZ };
+}
+
+function exportSessionTelemetry() {
+  return sessionTelemetry.exportJSON(getSessionTelemetryContext());
+}
+
+function downloadSessionTelemetry() {
+  if (!sessionTelemetry.session) return null;
+  const json = exportSessionTelemetry();
+  if (typeof Blob === "undefined" || typeof URL === "undefined" ||
+      typeof URL.createObjectURL !== "function" || !document.body) return json;
+
+  const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `cat-poop-session-${globalSeed}.json`;
+  link.style.display = "none";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+  return json;
+}
+
+function replaySessionScenario(input) {
+  const scenario = sessionTelemetry.parseScenario(input);
+  gameMode = scenario.gameMode;
+  difficulty = scenario.difficulty;
+  runMode = scenario.runMode;
+  startGame(scenario.seed, scenario);
+  return scenario;
+}
+
+function applyReplayScenarioInputs() {
+  if (!activeReplayScenario) return;
+  const tick = getSimulationTick();
+  const actions = activeReplayScenario.actions;
+  while (activeReplayScenario.index < actions.length &&
+         actions[activeReplayScenario.index].tick <= tick) {
+    const action = actions[activeReplayScenario.index];
+    if ((action.type === "habit" || action.type === "actContinue") &&
+        gameState !== GameState.ACT_COMPLETE) return;
+    activeReplayScenario.index++;
+    if (action.type === "key") setGameplayInputKey(action.key, action.active, action.tick);
+    else if (action.type === "shoot") shootPoop(action.tick);
+    else if (action.type === "habit") chooseActHabit(action.index);
+    else if (action.type === "actContinue") chooseActHabit(0);
+  }
+  if (activeReplayScenario.index >= actions.length) activeReplayScenario = null;
+}
+
 window.addEventListener("keydown", e => {
   if ((e.key === "q" || e.key === "Q") && gameState === GameState.PAUSED && isTutorialActive()) {
     e.preventDefault();
@@ -300,7 +378,7 @@ window.addEventListener("keydown", e => {
     else pauseGame("manual");
     return;
   }
-  keys[e.key] = true;
+  setGameplayInputKey(e.key, true);
   // F — пять секунд измерять frame pacing и CPU update+draw (debug only).
   if (e.key === "f" || e.key === "F") {
     const locationKey = typeof currentLocation !== "undefined" ? currentLocation.key : "none";
@@ -311,6 +389,11 @@ window.addEventListener("keydown", e => {
   // M — мьют работает в любом состоянии игры
   if (e.key === "m" || e.key === "M") {
     toggleMute();
+    return;
+  }
+  // J — локальный JSON-экспорт текущего playtest. Никаких сетевых запросов.
+  if (e.key === "j" || e.key === "J") {
+    downloadSessionTelemetry();
     return;
   }
   if (gameState === GameState.START) {
@@ -432,28 +515,32 @@ window.addEventListener("keydown", e => {
       return;
     }
     if (e.key === "Enter" || e.key === " ") {
-      transitionGameState(GameState.START, { reason: "terminalEnter" });
+      setGameState(GameState.START, { reason: "terminalEnter" });
     }
   }
 });
-window.addEventListener("keyup", e => { keys[e.key] = false; });
+window.addEventListener("keyup", e => { setGameplayInputKey(e.key, false); });
 window.addEventListener("blur", () => { pauseGame("blur"); });
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) pauseGame("hidden");
 });
 
 // ===== СТАРТ ИГРЫ =====
-function startGame(seedOverride = null) {
+function startGame(seedOverride = null, replayScenario = null) {
+  sessionTelemetry.reset();
+  clearInputState();
   globalSeed = Number.isInteger(seedOverride)
     ? seedOverride & 0x7FFFFFFF
     : Date.now() & 0x7FFFFFFF;
   score = 0; level = 1; lives = 3;
-  if (runMode === "endless" && !runProfile.unlocks.endless) runMode = "campaign";
+  if (runMode === "endless" && !runProfile.unlocks.endless && !replayScenario) runMode = "campaign";
+  difficulty = gameMode === "chaos" ? "chaos" : "normal";
   resetRunProgress();
   player.urge = 0; player.pooping = false; player.poopTimer = 0;
   player.visualMotion = 0; player.visualDirX = 1; player.visualDirY = 0;
   poops.length = 0; overlayParticles.length = 0; comboPopups.length = 0; pawTrails.length = 0;
   comboCount = 0; comboTimer = 0;
+  lastDir.x = 1; lastDir.y = 0;
   speedBoostTimer = 0; yarnFreezeTimer = 0;
   shootCooldown = 0; panicShake = 0; alarmTimer = 0;
   panicFlashAlpha = 0; panicFlashTimer = 0;
@@ -463,12 +550,21 @@ function startGame(seedOverride = null) {
   pausedFromState = null; pauseReason = "";
   simulationTimeMs = 0;
   resetSimulationClock();
-  transitionGameState(GameState.PLAYING, { reason: "startGame" });
+  activeReplayScenario = replayScenario
+    ? { actions: replayScenario.actions, index: 0 }
+    : null;
+  sessionTelemetry.start({
+    seed: globalSeed,
+    gameMode,
+    difficulty,
+    runMode,
+    replay: !!replayScenario,
+  });
+  setGameState(GameState.PLAYING, { reason: "startGame" });
   if (gameMode === "tutorial") {
     startTutorial();
   } else {
     tutorialState.active = false;
-    difficulty = gameMode === "chaos" ? "chaos" : "normal";
     generateLevel();
     runActMetrics.startTimeMs = simulationTimeMs;
     owner.activate();
@@ -495,7 +591,7 @@ function respawnPlayer() {
   resetFeedbackState();
   owner.activate();
   sndMeow();
-  transitionGameState(GameState.PLAYING, { reason: "respawn" });
+  setGameState(GameState.PLAYING, { reason: "respawn" });
   startMelody();
 }
 
@@ -510,14 +606,18 @@ function update() {
     return;
   }
   if (gameState !== GameState.PLAYING) {
-    updateOverlayParticles();
-    updateComboPopups();
-    overlayTimer++;
-    return;
+    if (gameState === GameState.ACT_COMPLETE) applyReplayScenarioInputs();
+    if (gameState !== GameState.PLAYING) {
+      updateOverlayParticles();
+      updateComboPopups();
+      overlayTimer++;
+      return;
+    }
   }
   if (consumeFeedbackHitStopTick()) return;
   updateFeedbackTimers();
   simulationTimeMs += SIMULATION_STEP_MS;
+  applyReplayScenarioInputs();
   player.update();
   updateLocationRule();
   owner.update();

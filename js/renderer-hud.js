@@ -642,6 +642,7 @@ function _drawVictoryContent() {
   }
 
   _drawScreenButton(SCREEN_UI_LAYOUT.replay, "↻ ПОВТОРИТЬ", { font:"bold 20px Arial" });
+  _drawScreenButton(SCREEN_UI_LAYOUT.exportTelemetry, "⇩ ЭКСПОРТ JSON", { font:"bold 18px Arial" });
   _drawScreenButton(SCREEN_UI_LAYOUT.menu, "↩ В МЕНЮ", { font:"bold 20px Arial" });
 }
 
@@ -791,6 +792,7 @@ function drawOverlay() {
     });
   } else {
     _drawScreenButton(SCREEN_UI_LAYOUT.replay, "↻ ПОВТОРИТЬ", { font:"bold 20px Arial" });
+    _drawScreenButton(SCREEN_UI_LAYOUT.exportTelemetry, "⇩ ЭКСПОРТ JSON", { font:"bold 18px Arial" });
     _drawScreenButton(SCREEN_UI_LAYOUT.menu, "↩ В МЕНЮ", { font:"bold 20px Arial" });
   }
 

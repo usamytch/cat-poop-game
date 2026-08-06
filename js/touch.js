@@ -62,19 +62,19 @@ if (IS_MOBILE) {
   // ===== ОБНОВЛЕНИЕ keys{} ПО ПОЛОЖЕНИЮ РУЧКИ =====
   function updateKeysFromJoystick() {
     if (!JOY.active) {
-      keys["ArrowLeft"]  = false;
-      keys["ArrowRight"] = false;
-      keys["ArrowUp"]    = false;
-      keys["ArrowDown"]  = false;
+      setGameplayInputKey("ArrowLeft", false);
+      setGameplayInputKey("ArrowRight", false);
+      setGameplayInputKey("ArrowUp", false);
+      setGameplayInputKey("ArrowDown", false);
       return;
     }
     const dx = JOY.stickX - JOY.cx;
     const dy = JOY.stickY - JOY.cy;
     const dead = 12; // мёртвая зона в пикселях canvas
-    keys["ArrowLeft"]  = dx < -dead;
-    keys["ArrowRight"] = dx >  dead;
-    keys["ArrowUp"]    = dy < -dead;
-    keys["ArrowDown"]  = dy >  dead;
+    setGameplayInputKey("ArrowLeft", dx < -dead);
+    setGameplayInputKey("ArrowRight", dx > dead);
+    setGameplayInputKey("ArrowUp", dy < -dead);
+    setGameplayInputKey("ArrowDown", dy > dead);
   }
 
   // ===== TOUCHSTART =====
