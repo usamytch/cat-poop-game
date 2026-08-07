@@ -74,14 +74,7 @@ export class GameStateMachine {
     if (!this.canTransition(nextState)) {
       throw new Error(`Invalid game state transition: ${this.current} -> ${nextState}`);
     }
-    return this._commit(nextState, metadata, false);
-  }
-
-  // Совместимый escape hatch для тестов и ещё не мигрировавшего legacy-кода.
-  // Runtime-код обязан использовать transition(), чтобы проходить граф переходов.
-  replace(nextState, metadata = {}) {
-    assertKnownState(nextState);
-    return this._commit(nextState, metadata, true);
+    return this._commit(nextState, metadata);
   }
 
   subscribe(listener) {
@@ -90,14 +83,13 @@ export class GameStateMachine {
     return () => this._listeners.delete(listener);
   }
 
-  _commit(nextState, metadata, forced) {
+  _commit(nextState, metadata) {
     const from = this.current;
     if (nextState === from) {
       return Object.freeze({
         from,
         to: nextState,
         changed: false,
-        forced,
         sequence: this.sequence,
         metadata: Object.freeze({ ...metadata }),
       });
@@ -110,7 +102,6 @@ export class GameStateMachine {
       from,
       to: nextState,
       changed: true,
-      forced,
       sequence: this.sequence,
       metadata: Object.freeze({ ...metadata }),
     });
@@ -132,7 +123,6 @@ export function installGameStateRuntime(target = globalThis) {
     },
     gameState: {
       get: () => machine.current,
-      set: nextState => machine.replace(nextState, { source: "compat-assignment" }),
       configurable: true,
     },
   });

@@ -148,16 +148,6 @@ function _unlockCosmetic(group, key) {
   if (!list.includes(key)) list.push(key);
 }
 
-function cycleRunCosmetic(group) {
-  const list = runProfile.cosmetics[group];
-  if (!list || list.length < 2) return false;
-  const settingKey = group === "pawStyles" ? "pawStyle" : "hudFrame";
-  const current = list.indexOf(runProfile.settings[settingKey]);
-  runProfile.settings[settingKey] = list[(current + 1) % list.length];
-  stats.save();
-  return true;
-}
-
 function getSelectedPawStyle() { return runProfile.settings.pawStyle; }
 function getSelectedHudFrame() { return runProfile.settings.hudFrame; }
 
@@ -439,7 +429,6 @@ function completeScoredLevel() {
     _completeCampaign();
     setGameState(GameState.WIN, { reason: "campaignCompleted", level: completedLevel });
     overlayTimer = 0;
-    stopPanicMelody();
     stopMelody();
     return;
   }
@@ -451,7 +440,6 @@ function completeScoredLevel() {
     currentHabitChoices = _habitChoicesForAct(actNumber);
     setGameState(GameState.ACT_COMPLETE, { reason: "actCompleted", level: completedLevel });
     overlayTimer = 0;
-    stopPanicMelody();
     stopMelody();
     return;
   }

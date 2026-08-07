@@ -109,23 +109,6 @@ describe('shootPoop()', () => {
 });
 
 // ---------------------------------------------------------------------------
-describe('getShotPreview()', () => {
-  it('reports a clear line to the owner when furniture does not intervene', () => {
-    obstacles.length = 0;
-    const preview = getShotPreview();
-    expect(preview.clear).toBe(true);
-    expect(preview.hit).toBeNull();
-  });
-
-  it('reports the first blocking obstacle using projectile radius', () => {
-    obstacles.push({ id: 'wardrobe', x: 430, y: 260, width: 80, height: 120 });
-    const preview = getShotPreview();
-    expect(preview.clear).toBe(false);
-    expect(preview.hit.obstacle.id).toBe('wardrobe');
-  });
-});
-
-// ---------------------------------------------------------------------------
 describe('updatePoops() — movement', () => {
   it('projectile moves by dx, dy each frame', () => {
     poops.push({ x: 200, y: 200, dx: 7, dy: 0, r: 10, alive: true, trail: [] });

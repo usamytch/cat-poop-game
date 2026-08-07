@@ -34,7 +34,7 @@ function resetForCombo() {
   owner.lastY = owner.y;
   yarnFreezeTimer = 0;
   lives = 3;
-  gameState = 'playing';
+  setTestGameState('playing');
 }
 
 function hitOwner() {

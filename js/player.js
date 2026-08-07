@@ -146,7 +146,6 @@ const player = {
       stats.totalAccidents++;
       stats.update(score, level);
       spawnPuddle(this.x+this.size/2, this.y+this.size/2);
-      stopPanicMelody();
       stopMelody();
       lives--;
       recordRunLifeLost();

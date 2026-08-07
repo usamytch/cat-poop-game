@@ -161,15 +161,6 @@ function escapeObstacles(entity) {
   return false;
 }
 
-// Canvas helpers
-function drawSprite(img, x, y, w, h, fb) {
-  if (img.complete && img.naturalWidth > 0) {
-    ctx.drawImage(img, x, y, w, h);
-  } else {
-    fb();
-  }
-}
-
 // Presentation-only transform. cx/cy are visual coordinates; collision helpers
 // continue to use the entity's original 36×36 rectangle.
 function drawCollageSprite(img, cx, cy, size, options, fallback) {
@@ -189,13 +180,6 @@ function drawCollageSprite(img, cx, cy, size, options, fallback) {
   }
   if (options.overlay) options.overlay(size);
   ctx.restore();
-}
-
-function rrect(x, y, w, h, r, fill) {
-  ctx.fillStyle = fill;
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, r);
-  ctx.fill();
 }
 
 // ===== OPT 12: Кэш ctx.font — не переустанавливать без изменений =====

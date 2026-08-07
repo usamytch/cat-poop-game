@@ -25,7 +25,7 @@ function resetCommon() {
   lives = 3;
   level = 1;
   difficulty = 'normal';
-  gameState = 'playing';
+  setTestGameState('playing');
   overlayTimer = 0;
   lifeLostTimer = 0;
   lifeLostReason = '';
@@ -349,7 +349,7 @@ describe('owner.update() — flee mode', () => {
     // Place owner on top of player
     owner.x = player.x;
     owner.y = player.y;
-    gameState = 'playing';
+    setTestGameState('playing');
     owner.update();
     // Should still be playing (flee mode skips catch check)
     expect(gameState).toBe('playing');
@@ -537,7 +537,7 @@ describe('owner.update() — catnip mode', () => {
     // Place owner directly on player
     owner.x = player.x;
     owner.y = player.y;
-    gameState = 'playing';
+    setTestGameState('playing');
     owner.update();
     // Should still be playing (catnip mode skips catch check)
     expect(gameState).toBe('playing');
@@ -586,7 +586,7 @@ describe('owner.update() — catnip mode', () => {
     // Place owner directly on player
     owner.x = player.x;
     owner.y = player.y;
-    gameState = 'playing';
+    setTestGameState('playing');
     owner.update();
     // Should catch cat (gameState changes)
     expect(gameState).toBe('caught');

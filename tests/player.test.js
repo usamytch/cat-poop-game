@@ -26,7 +26,7 @@ function resetCommon() {
   lives = 3;
   level = 1;
   difficulty = 'normal';
-  gameState = 'playing';
+  setTestGameState('playing');
   overlayTimer = 0;
   lifeLostTimer = 0;
   lifeLostReason = '';

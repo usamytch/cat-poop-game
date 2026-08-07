@@ -13,7 +13,7 @@ function captureEvent(name) {
 
 beforeEach(() => {
   resetGameState();
-  gameState = GameState.PLAYING;
+  setTestGameState(GameState.PLAYING);
   obstacles.length = 0;
 });
 

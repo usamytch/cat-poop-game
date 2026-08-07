@@ -28,15 +28,6 @@ describe("GameEventBus", () => {
     expect(listener).not.toHaveBeenCalled();
   });
 
-  it("supports one-shot listeners", () => {
-    const bus = new GameEventBus();
-    const listener = vi.fn();
-    bus.once(GameEvent.PANIC_STARTED, listener);
-    bus.emit(GameEvent.PANIC_STARTED, { stage: 1 });
-    bus.emit(GameEvent.PANIC_STARTED, { stage: 1 });
-    expect(listener).toHaveBeenCalledTimes(1);
-  });
-
   it("rejects unsupported names and non-object payloads", () => {
     const bus = new GameEventBus();
     expect(() => bus.on("scoreChanged", () => {})).toThrow(RangeError);

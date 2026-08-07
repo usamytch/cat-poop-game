@@ -20,7 +20,7 @@ function resetPlayFeel() {
   level = 3;
   lives = 3;
   difficulty = 'normal';
-  gameState = 'playing';
+  setTestGameState('playing');
   basementMode = '';
 
   player.x = 100;

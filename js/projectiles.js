@@ -25,14 +25,6 @@ function getShotAim() {
   return { cx, cy, dx, dy, targetX, targetY };
 }
 
-function getShotPreview() {
-  const aim = getShotAim();
-  const hit = owner.active
-    ? firstObstacleOnSegment(aim.cx, aim.cy, aim.targetX, aim.targetY, POOP_RADIUS)
-    : null;
-  return { ...aim, clear: hit === null, hit };
-}
-
 function shootPoop(actionTick = getNextSimulationTick()) {
   if (!tutorialCanShoot()) return;
   if (shootCooldown > 0) return;

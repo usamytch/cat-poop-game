@@ -22,13 +22,7 @@ const gameClock = new GameClock({
 });
 const SIMULATION_HZ = gameClock.simulationHz;
 const SIMULATION_STEP_MS = gameClock.stepMs;
-const MAX_FRAME_DELTA_MS = gameClock.maxFrameDeltaMs;
-const MAX_SIMULATION_STEPS = gameClock.maxStepsPerFrame;
-const SIMULATION_EPSILON_MS = gameClock.epsilonMs;
 
-let simulationLastTimestamp = null;
-let simulationAccumulatorMs = 0;
-let droppedSimulationTimeMs = 0;
 let simulationTimeMs = 0;
 let activeReplayScenario = null;
 
@@ -46,13 +40,6 @@ function setGameState(nextState, metadata = {}) {
 
 function resetSimulationClock(timestamp = null) {
   gameClock.reset(timestamp);
-  _syncSimulationClockCompatState();
-}
-
-function _syncSimulationClockCompatState() {
-  simulationLastTimestamp = gameClock.lastTimestamp;
-  simulationAccumulatorMs = gameClock.accumulatorMs;
-  droppedSimulationTimeMs = gameClock.droppedTimeMs;
 }
 
 function clearInputState() {
@@ -166,14 +153,6 @@ function _activateStartMenuFocus() {
   const rows = _startMenuRows();
   const index = rows.indexOf(startMenuFocus);
   startMenuFocus = rows[Math.min(index + 1, rows.length - 1)];
-}
-
-function _startMenuTargetAt(x, y) {
-  return _targetAt([
-    ...START_MENU_LAYOUT.modes,
-    ...START_MENU_LAYOUT.formats,
-    START_MENU_LAYOUT.play,
-  ], x, y);
 }
 
 function _startMenuTargetId(target) {
@@ -570,7 +549,7 @@ function startGame(seedOverride = null, replayScenario = null) {
     owner.activate();
   }
   sndMeow();
-  stopPanicMelody();
+  stopMelody();
   startMelody();
 }
 
@@ -633,9 +612,7 @@ function update() {
 
 // ===== ИГРОВОЙ ЦИКЛ =====
 function advanceSimulation(timestamp) {
-  const steps = gameClock.advance(timestamp, update);
-  _syncSimulationClockCompatState();
-  return steps;
+  return gameClock.advance(timestamp, update);
 }
 
 function gameLoop(timestamp) {

@@ -19,7 +19,7 @@ function resetUrge() {
   level = 1;
   difficulty = 'normal';
   lives = 3;
-  gameState = 'playing';
+  setTestGameState('playing');
   player.x = 100;
   player.y = 300;
   player.urge = 0;

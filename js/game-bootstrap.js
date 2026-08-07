@@ -1,7 +1,7 @@
 import { GameClock } from "./game-clock.js";
-import { installGameStateRuntime } from "./game-state.js";
-import { GameEvent, installGameEventsRuntime } from "./game-events.js";
-import { installSessionTelemetryRuntime } from "./session-telemetry.js";
+import { installGameStateRuntime } from "./game-state.js?v=2";
+import { GameEvent, installGameEventsRuntime } from "./game-events.js?v=2";
+import { installSessionTelemetryRuntime } from "./session-telemetry.js?v=2";
 
 // Переходный ESM bootstrap: новые runtime-границы принадлежат модулям, а
 // classic scripts получают совместимые globals до запуска игрового цикла.
@@ -23,4 +23,4 @@ function loadClassicScript(src) {
 }
 
 await loadClassicScript("js/game-event-handlers.js?v=1");
-await loadClassicScript("js/game.js?v=19");
+await loadClassicScript("js/game.js?v=20");

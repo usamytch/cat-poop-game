@@ -10,7 +10,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   resetGameState();
-  gameState = 'playing';
+  setTestGameState('playing');
   difficulty = 'normal';
   level = 2;
   basementMode = '';

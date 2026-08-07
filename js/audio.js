@@ -113,16 +113,6 @@ let _musicTimer = null;
 let _musicPressureStage = 0;
 let _entryStingerToken = "";
 
-// Backward-compatible debug/test handles. They describe the active unified
-// channel rather than owning separate schedulers.
-let _melodyStartTime = null, _pressureStartTime = null, _panicStartTime = null;
-let _melodyScheduled = -1, _pressureScheduled = -1, _panicScheduled = -1;
-let _melodyTimer = null, _pressureTimer = null, _panicTimer = null;
-let _melodyNodes = [], _pressureNodes = [], _panicNodes = [];
-let _melodyTheme = null, _pressureTheme = null, _panicTheme = null;
-let _melodyLayerGains = [], _pressureLayerGains = [], _panicLayerGains = [];
-let _melodyMaster = null, _pressureMaster = null, _panicMaster = null;
-
 function _activeArrangementStep() {
   if (typeof getLevelProgression !== "function" || typeof level === "undefined") return ACT.length;
   return getLevelProgression(level).actStep;
@@ -157,28 +147,6 @@ function _modeForPressureStage(stage) {
   if (stage >= 2) return "panic";
   if (stage === 1) return "pressure";
   return "calm";
-}
-
-function _syncLegacyMusicState() {
-  _melodyStartTime = _pressureStartTime = _panicStartTime = null;
-  _melodyScheduled = _pressureScheduled = _panicScheduled = -1;
-  _melodyTimer = _pressureTimer = _panicTimer = null;
-  _melodyNodes = []; _pressureNodes = []; _panicNodes = [];
-  _melodyTheme = _pressureTheme = _panicTheme = null;
-  _melodyLayerGains = []; _pressureLayerGains = []; _panicLayerGains = [];
-  _melodyMaster = _pressureMaster = _panicMaster = null;
-  if (!_musicChannel) return;
-  const c = _musicChannel;
-  if (c.mode === "calm") {
-    _melodyStartTime=c.startTime; _melodyScheduled=c.scheduled; _melodyTimer=_musicTimer;
-    _melodyNodes=c.nodes; _melodyTheme=c.theme; _melodyLayerGains=c.layerGains; _melodyMaster=c.master;
-  } else if (c.mode === "pressure") {
-    _pressureStartTime=c.startTime; _pressureScheduled=c.scheduled; _pressureTimer=_musicTimer;
-    _pressureNodes=c.nodes; _pressureTheme=c.theme; _pressureLayerGains=c.layerGains; _pressureMaster=c.master;
-  } else {
-    _panicStartTime=c.startTime; _panicScheduled=c.scheduled; _panicTimer=_musicTimer;
-    _panicNodes=c.nodes; _panicTheme=c.theme; _panicLayerGains=c.layerGains; _panicMaster=c.master;
-  }
 }
 
 function _removeMusicNode(channel, pair) {
@@ -250,12 +218,11 @@ function _musicBeatPosition(channel) {
 function _scheduleMusicTimer(delay) {
   if (_musicTimer) clearTimeout(_musicTimer);
   _musicTimer=setTimeout(_musicTick,delay === undefined ? 300 : delay);
-  _syncLegacyMusicState();
 }
 
 function _musicTick() {
   _musicTimer=null;
-  if (_audioPaused || !_musicChannel) { _syncLegacyMusicState(); return; }
+  if (_audioPaused || !_musicChannel) return;
   const ac=getAC(), c=_musicChannel;
   const currentIteration=Math.max(0,Math.floor((ac.currentTime-c.startTime)/c.theme.duration));
   const needed=currentIteration+1;
@@ -269,7 +236,7 @@ function _transitionMusic(mode, preservePhase) {
   const theme=getLocationMelody(locationKey,mode);
   const old=_musicChannel;
   if (old && old.mode===mode && old.theme.key===theme.key) {
-    _syncLayerGains(old.layerGains); _syncLegacyMusicState(); return;
+    _syncLayerGains(old.layerGains); return;
   }
   const beatPosition=old && preservePhase ? _musicBeatPosition(old) : 0;
   const next=_createMusicChannel(theme,mode,beatPosition,old ? 0.001 : 1);
@@ -292,7 +259,6 @@ function _stopAllMusic() {
   _musicChannel=null;
   for (const channel of _retiringMusicChannels.slice()) _releaseMusicChannel(channel);
   _retiringMusicChannels.length=0;
-  _syncLegacyMusicState();
 }
 
 function startMelody() {
@@ -303,14 +269,6 @@ function startMelody() {
 }
 
 function stopMelody() { _stopAllMusic(); }
-
-function startPanicMelody() {
-  _musicPressureStage=Math.max(2,_musicPressureStage);
-  if (_audioPaused) return;
-  _transitionMusic("panic",!!_musicChannel);
-}
-
-function stopPanicMelody() { _stopAllMusic(); }
 
 function setMusicPressureStage(stage) {
   stage=clamp(Math.floor(stage || 0),0,3);
@@ -367,7 +325,6 @@ function pauseAudio() {
   if (_audioPaused) return;
   _audioPaused=true;
   if (_musicTimer) { clearTimeout(_musicTimer); _musicTimer=null; }
-  _syncLegacyMusicState();
   if (!_ac) return;
   _fadeParam(_audioMaster.gain,0.001,0.04);
   if (_audioPauseTimer) clearTimeout(_audioPauseTimer);

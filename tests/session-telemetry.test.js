@@ -104,12 +104,13 @@ describe("SessionTelemetry", () => {
       }
     }
 
-    expect(telemetry.debugSnapshot()).toEqual({
-      active: true,
-      events: { size: 32, capacity: 32, dropped: 100069 },
-      actions: { size: 64, capacity: 64, dropped: 99936 },
-      levels: { size: 8, capacity: 8, dropped: 92 },
-    });
+    expect(telemetry.active).toBe(true);
+    expect([telemetry.events.length, telemetry.events.capacity, telemetry.events.dropped])
+      .toEqual([32, 32, 100069]);
+    expect([telemetry.actions.length, telemetry.actions.capacity, telemetry.actions.dropped])
+      .toEqual([64, 64, 99936]);
+    expect([telemetry.levels.length, telemetry.levels.capacity, telemetry.levels.dropped])
+      .toEqual([8, 8, 92]);
     expect(() => telemetry.parseScenario(telemetry.snapshot())).toThrow(/incomplete/);
   });
 });

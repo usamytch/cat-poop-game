@@ -23,7 +23,7 @@ beforeEach(() => {
   gameMode = 'normal';
   difficulty = 'normal';
   runMode = 'campaign';
-  gameState = 'playing';
+  setTestGameState('playing');
   resetRunProgress();
   currentLocation = locationThemes[0];
   currentLevelProgression = getLevelProgression(1);
@@ -106,7 +106,7 @@ describe('unified bottom HUD', () => {
 
 describe('run overlays', () => {
   it('renders all five act metrics and three habit choices', () => {
-    gameState = 'actComplete';
+    setTestGameState('actComplete');
     currentActReport = {
       actNumber: 1, seconds: 142, avgUrge: 38, accuracy: 75,
       hits: 6, shots: 8, livesLost: 1, riskyBonuses: 2, rank: 'A',
@@ -128,7 +128,7 @@ describe('run overlays', () => {
   });
 
   it('renders a finite campaign victory summary', () => {
-    gameState = 'win';
+    setTestGameState('win');
     level = 25;
     score = 321;
     simulationTimeMs = 245000;
@@ -147,19 +147,19 @@ describe('run overlays', () => {
   });
 
   it('renders explicit clickable actions on pause, life-loss and failure screens', () => {
-    gameState = 'paused';
+    setTestGameState('paused');
     drawOverlay();
     expect(drawnLabels()).toContain('▶ ПРОДОЛЖИТЬ');
 
     ctxMock.fillText.mockClear();
-    gameState = 'lifeLost';
+    setTestGameState('lifeLost');
     lifeLostReason = 'caught';
     lifeLostTimer = 120;
     drawOverlay();
     expect(drawnLabels()).toContain('▶ ПРОДОЛЖИТЬ');
 
     ctxMock.fillText.mockClear();
-    gameState = 'caught';
+    setTestGameState('caught');
     drawOverlay();
     expect(drawnLabels()).toContain('↻ ПОВТОРИТЬ');
     expect(drawnLabels()).toContain('⇩ ЭКСПОРТ JSON');
@@ -174,7 +174,7 @@ describe('run overlays', () => {
   });
 
   it('keeps resume and tutorial exit as separate buttons with a 16px gap', () => {
-    gameState = 'paused';
+    setTestGameState('paused');
     tutorialState.active = true;
     drawOverlay();
     const labels = drawnLabels();
@@ -188,7 +188,7 @@ describe('run overlays', () => {
 
 describe('start screen', () => {
   it('uses selection borders without blue dashed focus rings', () => {
-    gameState = 'start';
+    setTestGameState('start');
     startMenuFocus = 'mode';
     drawStartScreen();
 
@@ -197,7 +197,7 @@ describe('start screen', () => {
   });
 
   it('keeps tutorial selected while showing that Play has keyboard focus', () => {
-    gameState = 'start';
+    setTestGameState('start');
     gameMode = 'tutorial';
     startMenuFocus = 'play';
     drawStartScreen();
@@ -209,7 +209,7 @@ describe('start screen', () => {
   });
 
   it('does not show cosmetic selectors on the main screen', () => {
-    gameState = 'start';
+    setTestGameState('start');
     drawStartScreen();
     const labels = drawnLabels().join(' | ');
 

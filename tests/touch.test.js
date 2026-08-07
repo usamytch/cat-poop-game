@@ -24,10 +24,15 @@ beforeAll(() => {
 });
 
 // ===== Вспомогательная функция: установить vm-local переменные игры =====
-// game.js использует `let gameState`, `let difficulty` и т.д. через vm.runInThisContext.
+// game.js использует script-local переменные через vm.runInThisContext, а
+// read-only gameState меняется отдельным test helper.
 // В Node.js vm `let`/`const` на верхнем уровне НЕ попадают в globalThis —
 // они script-local. Чтобы изменить их из теста, запускаем присваивание в том же vm-контексте.
 function setGameVar(name, value) {
+  if (name === 'gameState') {
+    setTestGameState(value);
+    return;
+  }
   // Сериализуем значение в JS-литерал
   const literal = JSON.stringify(value);
   vm.runInThisContext(`${name} = ${literal};`);

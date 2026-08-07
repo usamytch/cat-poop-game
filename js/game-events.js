@@ -33,15 +33,6 @@ export class GameEventBus {
     return () => listeners.delete(listener);
   }
 
-  once(name, listener) {
-    let unsubscribe = null;
-    unsubscribe = this.on(name, event => {
-      unsubscribe();
-      listener(event);
-    });
-    return unsubscribe;
-  }
-
   emit(name, payload = {}) {
     assertKnownEvent(name);
     if (payload === null || typeof payload !== "object" || Array.isArray(payload)) {
@@ -54,11 +45,6 @@ export class GameEventBus {
     });
     for (const listener of [...this._listeners.get(name)]) listener(event);
     return event;
-  }
-
-  listenerCount(name) {
-    assertKnownEvent(name);
-    return this._listeners.get(name).size;
   }
 }
 

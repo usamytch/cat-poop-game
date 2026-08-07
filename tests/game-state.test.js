@@ -47,20 +47,13 @@ describe("GameStateMachine", () => {
     expect(listener).toHaveBeenCalledTimes(1);
   });
 
-  it("offers a marked compatibility replacement without weakening transition()", () => {
-    const machine = new GameStateMachine();
-    const result = machine.replace(GameState.ACT_COMPLETE, { source: "test" });
-    expect(result.forced).toBe(true);
-    expect(machine.current).toBe(GameState.ACT_COMPLETE);
-    expect(() => machine.transition(GameState.WIN)).toThrow(/actComplete -> win/);
-  });
-
-  it("installs a legacy accessor backed by the same state owner", () => {
+  it("installs a read-only accessor backed by the same state owner", () => {
     const target = {};
     const machine = installGameStateRuntime(target);
-    target.gameState = GameState.LIFE_LOST;
+    machine.transition(GameState.PLAYING);
+    machine.transition(GameState.LIFE_LOST);
     expect(machine.current).toBe(GameState.LIFE_LOST);
     expect(target.gameState).toBe(GameState.LIFE_LOST);
-    expect(machine.lastTransition.forced).toBe(true);
+    expect(Object.getOwnPropertyDescriptor(target, "gameState").set).toBeUndefined();
   });
 });

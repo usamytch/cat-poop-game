@@ -14,7 +14,7 @@ beforeEach(() => {
   localStorage.removeItem(TUTORIAL_STORAGE_KEY);
   gameMode = 'tutorial';
   difficulty = 'normal';
-  gameState = 'playing';
+  setTestGameState('playing');
 });
 
 describe('tutorial fixed stages', () => {

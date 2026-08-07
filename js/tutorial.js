@@ -255,7 +255,6 @@ function completeTutorialStage() {
   gameMode = "normal";
   difficulty = "normal";
   setGameState(GameState.TUTORIAL_COMPLETE, { reason: "tutorialFinished" });
-  stopPanicMelody();
   stopMelody();
   return true;
 }
@@ -271,7 +270,6 @@ function exitTutorialToMenu() {
   difficulty = gameMode === "chaos" ? "chaos" : "normal";
   clearInputState();
   resetSimulationClock();
-  stopPanicMelody();
   stopMelody();
   resumeAudio();
   return true;

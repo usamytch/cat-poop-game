@@ -4,7 +4,7 @@ import { loadGame,resetGameState,hitOwner } from './setup.js';
 beforeAll(()=>loadGame());
 beforeEach(()=>{
   resetGameState();
-  gameState='playing';
+  setTestGameState('playing');
   difficulty='normal';
   obstacles.length=0;
   owner.active=false;

@@ -23,6 +23,13 @@ const gameEventsRuntime = installGameEventsRuntime(globalThis);
 const sessionTelemetryRuntime = installSessionTelemetryRuntime(globalThis);
 sessionTelemetryRuntime.attach(gameEventsRuntime, gameStateMachineRuntime, GameEvent);
 
+// Test-only explicit state override. Production keeps gameState read-only and
+// always moves through transitionGameState().
+globalThis.setTestGameState = state => {
+  if (!Object.values(GameState).includes(state)) throw new RangeError(`Unknown game state: ${state}`);
+  gameStateMachineRuntime.current = state;
+};
+
 // ===== localStorage mock =====
 const _storage = new Map();
 global.localStorage = {
@@ -163,7 +170,7 @@ export function resetGameState() {
   difficulty = 'normal';
   gameMode = 'normal';
   runMode = 'campaign';
-  gameState = 'start';
+  setTestGameState('start');
   startMenuFocus = 'mode';
   startMenuHover = '';
   overlayTimer = 0;

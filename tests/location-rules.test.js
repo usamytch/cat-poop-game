@@ -11,7 +11,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   resetGameState();
-  gameState = 'playing';
+  setTestGameState('playing');
   difficulty = 'normal';
   owner.active = false;
   player.x = 100;

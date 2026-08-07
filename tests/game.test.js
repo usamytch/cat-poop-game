@@ -15,7 +15,7 @@ function fullReset() {
   difficulty = 'normal';
   gameMode = 'normal';
   runMode = 'campaign';
-  gameState = 'start';
+  setTestGameState('start');
   startMenuFocus = 'mode';
   startMenuHover = '';
   tutorialState.active = false;
@@ -150,7 +150,7 @@ describe('startGame()', () => {
   });
 
   it('sets gameState to "playing"', () => {
-    gameState = 'start';
+    setTestGameState('start');
     startGame();
     expect(gameState).toBe('playing');
   });
@@ -172,7 +172,7 @@ describe('respawnPlayer()', () => {
   });
 
   it('sets gameState to "playing"', () => {
-    gameState = 'lifeLost';
+    setTestGameState('lifeLost');
     respawnPlayer();
     expect(gameState).toBe('playing');
   });
@@ -181,7 +181,7 @@ describe('respawnPlayer()', () => {
 // ---------------------------------------------------------------------------
 describe('update() — state dispatcher', () => {
   it('in "playing" state: player.update and owner.update are called (urge grows)', () => {
-    gameState = 'playing';
+    setTestGameState('playing');
     player.urge = 0;
     owner.active = false;
     litterBox.x = 900;
@@ -191,35 +191,35 @@ describe('update() — state dispatcher', () => {
   });
 
   it('in "lifeLost" state: lifeLostTimer decrements', () => {
-    gameState = 'lifeLost';
+    setTestGameState('lifeLost');
     lifeLostTimer = 10;
     update();
     expect(lifeLostTimer).toBe(9);
   });
 
   it('in "lifeLost" state: respawnPlayer called when lifeLostTimer reaches 0', () => {
-    gameState = 'lifeLost';
+    setTestGameState('lifeLost');
     lifeLostTimer = 1;
     update();
     expect(gameState).toBe('playing');
   });
 
   it('in "start" state: overlayTimer increments', () => {
-    gameState = 'start';
+    setTestGameState('start');
     overlayTimer = 0;
     update();
     expect(overlayTimer).toBe(1);
   });
 
   it('in "start" state: player.urge does not change', () => {
-    gameState = 'start';
+    setTestGameState('start');
     player.urge = 20;
     update();
     expect(player.urge).toBe(20);
   });
 
   it('decrements the level message timer in simulation, not rendering', () => {
-    gameState = 'playing';
+    setTestGameState('playing');
     levelMessageTimer = 10;
     update();
     expect(levelMessageTimer).toBe(9);
@@ -230,7 +230,7 @@ describe('update() — state dispatcher', () => {
 describe('fixed timestep game loop', () => {
   function simulateOneSecond(refreshRate) {
     fullReset();
-    gameState = 'playing';
+    setTestGameState('playing');
     owner.active = false;
     resetSimulationClock();
 
@@ -248,7 +248,7 @@ describe('fixed timestep game loop', () => {
   });
 
   it('renders every rAF even when no simulation step is due', () => {
-    gameState = 'playing';
+    setTestGameState('playing');
     draw.mockClear();
     requestAnimationFrame.mockClear();
     resetSimulationClock();
@@ -263,20 +263,20 @@ describe('fixed timestep game loop', () => {
   });
 
   it('caps catch-up work and drops stale backlog after a long stall', () => {
-    gameState = 'playing';
+    setTestGameState('playing');
     resetSimulationClock(0);
 
     const steps = advanceSimulation(1000);
 
-    expect(steps).toBe(MAX_SIMULATION_STEPS);
-    expect(simulationAccumulatorMs).toBeLessThan(SIMULATION_STEP_MS);
-    expect(droppedSimulationTimeMs).toBeGreaterThan(900);
-    expect(player.urge).toBeCloseTo(DIFF.normal.urgeRate / 60 * MAX_SIMULATION_STEPS, 5);
+    expect(steps).toBe(gameClock.maxStepsPerFrame);
+    expect(gameClock.accumulatorMs).toBeLessThan(SIMULATION_STEP_MS);
+    expect(gameClock.droppedTimeMs).toBeGreaterThan(900);
+    expect(player.urge).toBeCloseTo(DIFF.normal.urgeRate / 60 * gameClock.maxStepsPerFrame, 5);
   });
 
   function simulateDeterministicGameplay(refreshRate) {
     fullReset();
-    gameState = 'playing';
+    setTestGameState('playing');
     gameMode = 'chaos';
     difficulty = 'chaos';
     level = 1;
@@ -346,7 +346,7 @@ describe('fixed timestep game loop', () => {
 // ---------------------------------------------------------------------------
 describe('pause state', () => {
   it('freezes gameplay state and moving obstacles, then resumes without backlog', () => {
-    gameState = 'playing';
+    setTestGameState('playing');
     player.urge = 10;
     speedBoostTimer = 60;
     simulationTimeMs = 1000;
@@ -380,7 +380,7 @@ describe('pause state', () => {
   });
 
   it('keeps pause separate from lifeLost and restores its countdown state', () => {
-    gameState = 'lifeLost';
+    setTestGameState('lifeLost');
     lifeLostTimer = 90;
 
     pauseGame('manual');
@@ -397,7 +397,7 @@ describe('pause state', () => {
 
   it('pauses on window blur and requires explicit resume', () => {
     const blurHandler = window.addEventListener.mock.calls.find(call => call[0] === 'blur')[1];
-    gameState = 'playing';
+    setTestGameState('playing');
 
     blurHandler();
 
@@ -408,7 +408,7 @@ describe('pause state', () => {
 
   it('pauses when the document becomes hidden', () => {
     const visibilityHandler = document.addEventListener.mock.calls.find(call => call[0] === 'visibilitychange')[1];
-    gameState = 'playing';
+    setTestGameState('playing');
     document.hidden = true;
 
     visibilityHandler();
@@ -422,7 +422,7 @@ describe('pause state', () => {
   it('toggles manual pause with P', () => {
     const keydownHandler = window.addEventListener.mock.calls.find(call => call[0] === 'keydown')[1];
     const event = { key: 'P', preventDefault() {} };
-    gameState = 'playing';
+    setTestGameState('playing');
 
     keydownHandler(event);
     expect(gameState).toBe('paused');
@@ -450,7 +450,7 @@ describe('keyboard input handling', () => {
   }
 
   it('menu modes map to tutorial/normal/chaos while difficulty stays scored-only', () => {
-    gameState = 'start';
+    setTestGameState('start');
     difficulty = 'normal';
     // Simulate pressing "1"
     keys['1'] = true;
@@ -505,14 +505,14 @@ describe('keyboard input handling', () => {
   });
 
   it('shootCooldown prevents shooting when > 0', () => {
-    gameState = 'playing';
+    setTestGameState('playing');
     shootCooldown = 5;
     shootPoop(); // direct call
     expect(poops.length).toBe(0);
   });
 
   it('shootPoop() works when cooldown = 0', () => {
-    gameState = 'playing';
+    setTestGameState('playing');
     shootCooldown = 0;
     owner.active = false;
     shootPoop();
@@ -555,7 +555,7 @@ describe('mouse input on Canvas screens', () => {
   });
 
   it('selects a post-act habit by clicking its visible card', () => {
-    gameState = 'actComplete';
+    setTestGameState('actComplete');
     currentHabitChoices = RUN_HABITS.slice(0, 3);
     pendingNextLevel = 2;
     const expectedKey = currentHabitChoices[1].key;
@@ -567,18 +567,18 @@ describe('mouse input on Canvas screens', () => {
   });
 
   it('continues from pause and life-loss overlays', () => {
-    gameState = 'playing';
+    setTestGameState('playing');
     pauseGame('manual');
     click(600, 510);
     expect(gameState).toBe('playing');
 
-    gameState = 'lifeLost';
+    setTestGameState('lifeLost');
     click(600, 508);
     expect(gameState).toBe('playing');
   });
 
   it('continues after the tutorial completion screen', () => {
-    gameState = 'tutorialComplete';
+    setTestGameState('tutorialComplete');
     tutorialState.active = true;
     click(600, 445);
     expect(gameState).toBe('start');
@@ -586,20 +586,20 @@ describe('mouse input on Canvas screens', () => {
 
   it('supports both replay and menu on every terminal screen', () => {
     for (const terminalState of ['win', 'lose', 'caught', 'accident']) {
-      gameState = terminalState;
+      setTestGameState(terminalState);
       globalSeed = 24680;
       click(310, 567);
       expect(gameState).toBe('playing');
       expect(globalSeed).toBe(24680);
 
-      gameState = terminalState;
+      setTestGameState(terminalState);
       click(890, 567);
       expect(gameState).toBe('start');
     }
   });
 
   it('shows a pointer over every enabled overlay action', () => {
-    gameState = 'actComplete';
+    setTestGameState('actComplete');
     currentHabitChoices = RUN_HABITS.slice(0, 3);
     move(276, 382);
     expect(canvas.style.cursor).toBe('pointer');

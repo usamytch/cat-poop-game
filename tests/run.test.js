@@ -15,7 +15,7 @@ beforeEach(() => {
   runMode = 'campaign';
   gameMode = 'normal';
   difficulty = 'normal';
-  gameState = 'playing';
+  setTestGameState('playing');
   globalSeed = 123456;
   simulationTimeMs = 120000;
   runActMetrics.startTimeMs = 0;
@@ -80,7 +80,7 @@ describe('act intermission', () => {
     const first = currentHabitChoices.map(habit => habit.key);
 
     resetRunProgress();
-    gameState = 'playing';
+    setTestGameState('playing');
     level = 5;
     globalSeed = 123456;
     runActMetrics.startTimeMs = 0;

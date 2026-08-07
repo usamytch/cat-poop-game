@@ -194,22 +194,8 @@ Object.keys(_LOCATION_MELODIES).forEach(function(key) {
 });
 
 function getLocationMelody(locationKey, mode) {
-  // Boolean mode remains compatible with older console experiments/tests.
-  if (mode === true) mode = "panic";
-  if (mode === false || mode === undefined) mode = "calm";
   const catalog = mode === "panic"
     ? _LOCATION_PANIC_MELODIES
     : mode === "pressure" ? _LOCATION_PRESSURE_MELODIES : _LOCATION_MELODIES;
   return catalog[locationKey] || catalog.hall;
 }
-
-// Backward-compatible aliases for older tests and console experiments.
-const _BPM = _LOCATION_MELODIES.hall.bpm;
-const _E = _LOCATION_MELODIES.hall.eighth;
-const _S = _E / 2;
-const _MELODY_NOTES = _LOCATION_MELODIES.hall.notes;
-const _MELODY_DUR = _LOCATION_MELODIES.hall.duration;
-const _PANIC_BPM = _LOCATION_PANIC_MELODIES.hall.bpm;
-const _PE = _LOCATION_PANIC_MELODIES.hall.eighth;
-const _PANIC_MELODY_NOTES = _LOCATION_PANIC_MELODIES.hall.notes;
-const _PANIC_MELODY_DUR = _LOCATION_PANIC_MELODIES.hall.duration;

@@ -510,9 +510,9 @@ steps/sec** в обычной и DFS-сцене. Unit-тесты закрепл�
 runtime меняет состояние только через `setGameState(next, metadata)`. Этот
 тонкий classic-мост вызывает валидируемый `transitionGameState` и автоматически
 добавляет точный simulation tick в metadata.
-Невозможный переход выбрасывает ошибку сразу. Глобальный `gameState` сохранён
-как совместимый accessor для тестов и поэтапной миграции чтения в classic
-scripts, но production-код больше не присваивает ему значения напрямую.
+Невозможный переход выбрасывает ошибку сразу. Глобальный `gameState` доступен
+classic-скриптам только для чтения; production-код меняет его через
+валидируемый переход.
 Чтения также используют `GameState.*`, поэтому новые состояния не размножают
 строковые литералы по renderer/input/audio-модулям.
 
@@ -585,7 +585,7 @@ cat-poop-game/
 │   ├── game-event-handlers.js # Presentation/audio/tutorial adapters
 │   ├── game-bootstrap.js # ESM-мост runtime-границ перед classic game.js
 │   ├── config.js       # Только константы: WORLD, DIFF, GRID, BONUS_TYPES, каталоги
-│   ├── utils.js        # Утилиты: RNG, clamp, коллизии, drawSprite, rrect, setFont
+│   ├── utils.js        # Утилиты: RNG, clamp, коллизии, drawCollageSprite, setFont
 │   ├── performance.js  # Отключённый по умолчанию browser benchmark frame pacing и CPU
 │   ├── melody-data.js  # Каталог тем локаций + генерация reverse panic-вариантов
 │   ├── audio.js        # Web Audio API: эффекты, планировщик и выбор темы локации
@@ -607,7 +607,7 @@ cat-poop-game/
 │   └── game.js         # Canvas init, состояние, ввод, игровой цикл
 ├── tests/
 │   ├── game-clock.test.js   # Чистый контракт часов на 30/60/120/144 FPS
-│   ├── game-state.test.js   # Граф переходов, metadata и compat accessor
+│   ├── game-state.test.js   # Граф переходов, metadata и read-only accessor
 │   ├── game-events.test.js  # Синхронность, подписки и payload envelope
 │   ├── session-telemetry.test.js # Метрики, schema, bounded 100k soak
 │   ├── architecture-boundaries.test.js # Запрет обхода новых runtime-границ
@@ -660,8 +660,8 @@ npm run test:monte-carlo
 | Файл | Что покрыто |
 |---|---|
 | `tests/game-clock.test.js` | fixed-step contract, catch-up/drop metrics и валидация конфигурации |
-| `tests/game-state.test.js` | допустимые/запрещённые переходы, metadata, подписки и compat accessor |
-| `tests/game-events.test.js` | синхронная доставка, unsubscribe/once и проверка event contracts |
+| `tests/game-state.test.js` | допустимые/запрещённые переходы, metadata, подписки и read-only accessor |
+| `tests/game-events.test.js` | синхронная доставка, unsubscribe и проверка event contracts |
 | `tests/session-telemetry.test.js` | агрегация, JSON/replay validation и bounded soak 100 000 событий |
 | `tests/architecture-boundaries.test.js` | отсутствие прямых state writes и presentation-вызовов в emitters |
 | `tests/audio.test.js` | Web Audio моки, звуковые эффекты, мелодия |

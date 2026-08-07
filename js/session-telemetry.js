@@ -254,15 +254,6 @@ export class SessionTelemetry {
     });
   }
 
-  debugSnapshot() {
-    return {
-      active: this.active,
-      events: { size: this.events.length, capacity: this.events.capacity, dropped: this.events.dropped },
-      actions: { size: this.actions.length, capacity: this.actions.capacity, dropped: this.actions.dropped },
-      levels: { size: this.levels.length, capacity: this.levels.capacity, dropped: this.levels.dropped },
-    };
-  }
-
   _onDomainEvent(event) {
     if (!this.active) return;
     const payload = event.payload;
@@ -351,7 +342,7 @@ export class SessionTelemetry {
   }
 
   _onStateTransition(transition) {
-    if (!this.active || !transition.changed || transition.forced) return;
+    if (!this.active || !transition.changed) return;
     const tick = safeTick(transition.metadata.tick);
     this.lastTick = Math.max(this.lastTick, tick);
     const reason = transition.metadata.reason || "";
