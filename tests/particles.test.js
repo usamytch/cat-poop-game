@@ -16,6 +16,24 @@ beforeEach(() => {
   _pawSpawnCounter = 0;
 });
 
+describe('clearLevelVisualEffects()', () => {
+  it('removes particles, popups and trails before a new level', () => {
+    overlayParticles.push({ alpha: 1 });
+    comboPopups.push({ timer: 30 });
+    pawTrails.push({ alpha: 1 });
+    puddleAlpha = 0.8;
+    _pawSpawnCounter = 6;
+
+    clearLevelVisualEffects();
+
+    expect(overlayParticles).toHaveLength(0);
+    expect(comboPopups).toHaveLength(0);
+    expect(pawTrails).toHaveLength(0);
+    expect(puddleAlpha).toBe(0);
+    expect(_pawSpawnCounter).toBe(0);
+  });
+});
+
 // ---------------------------------------------------------------------------
 describe('spawnConfetti(x, y)', () => {
   it('adds particles to overlayParticles', () => {

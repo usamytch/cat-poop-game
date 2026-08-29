@@ -477,6 +477,46 @@ describe('generateLevel()', () => {
     }
   });
 
+  it('litterBox keeps clear of fixed background fixtures in every normal act', () => {
+    const cases = [
+      { level:1, key:'hall' },
+      { level:6, key:'bathroom' },
+      { level:11, key:'kitchen' },
+      { level:16, key:'street' },
+      { level:21, key:'country' },
+    ];
+
+    for (let seed = 0; seed < 12; seed++) {
+      for (const testCase of cases) {
+        globalSeed = seed * 7919 + testCase.level;
+        level = testCase.level;
+        cheatLocationKey = testCase.key;
+        generateLevel();
+        const lbCell = pixelToCell(litterBox.x, litterBox.y);
+        const lb = {
+          col: lbCell.col,
+          row: lbCell.row,
+          wCells: litterBox.width / GRID,
+          hCells: litterBox.height / GRID,
+        };
+        const fixedCells = buildLevelVisualReservationCells(currentLocation, currentLevelProgression);
+        expect(
+          rectOverlapsCellSet(lb, fixedCells),
+          `${testCase.key} seed=${seed}: litterBox overlaps a visual reservation`
+        ).toBe(false);
+        expect(
+          lb.row + lb.hCells,
+          `${testCase.key} seed=${seed}: litterBox label has no room above HUD`
+        ).toBeLessThanOrEqual(GRID_ROWS - 1);
+        expect(lb.col, `${testCase.key} seed=${seed}: litterBox touches left edge`).toBeGreaterThanOrEqual(1);
+        expect(
+          lb.col + lb.wCells,
+          `${testCase.key} seed=${seed}: litterBox touches right edge`
+        ).toBeLessThanOrEqual(GRID_COLS - 1);
+      }
+    }
+  });
+
   it('litterBox has 1-cell margin from all obstacles (no adjacent obstacles)', () => {
     // Run multiple levels for statistical confidence
     for (let lvl = 1; lvl <= 5; lvl++) {
@@ -645,20 +685,87 @@ describe('generateLevel()', () => {
   });
 
   // ---------------------------------------------------------------------------
-  // Decor count: later levels have more decor elements
+  // Authored decor composition: fewer elements, stronger hierarchy
   // ---------------------------------------------------------------------------
-  it('decor count is at least 4 on level 1', () => {
-    level = 1; score = 0; globalSeed = 0;
-    obstacles.length = 0; bonuses.length = 0; occupiedCells.clear();
-    generateLevel();
-    expect(decorItems.length).toBeGreaterThanOrEqual(4);
+  it('uses one to three authored decor shapes instead of uniform clutter', () => {
+    const cases = [
+      { level:1, key:'hall', count:1 },
+      { level:6, key:'bathroom', count:2 },
+      { level:11, key:'kitchen', count:1 },
+      { level:13, key:'kitchen', count:2 },
+      { level:15, key:'kitchen', count:3 },
+      { level:16, key:'street', count:1 },
+      { level:19, key:'street', count:1 },
+      { level:21, key:'country', count:0 },
+    ];
+
+    for (const testCase of cases) {
+      level = testCase.level;
+      globalSeed = testCase.level * 97;
+      cheatLocationKey = testCase.key;
+      obstacles.length = 0; bonuses.length = 0; occupiedCells.clear();
+      generateLevel();
+      expect(decorItems.length, `${testCase.key} L${testCase.level}`).toBe(testCase.count);
+    }
   });
 
-  it('decor count is at least 5 on level 5', () => {
-    level = 5; score = 0; globalSeed = 0;
-    obstacles.length = 0; bonuses.length = 0; occupiedCells.clear();
-    generateLevel();
-    expect(decorItems.length).toBeGreaterThanOrEqual(5);
+  it('gives every authored mechanic a genuinely large readable footprint', () => {
+    for (let seed = 0; seed < 8; seed++) {
+      globalSeed = seed * 3571;
+
+      level = 1; cheatLocationKey = 'hall'; generateLevel();
+      const rug = decorItems.find(d => d.ruleKind === 'hallRug');
+      expect(rug, `hall seed=${seed}`).toBeTruthy();
+      expect(Math.max(rug.wCells, rug.hCells)).toBeGreaterThanOrEqual(9);
+      expect(Math.min(rug.wCells, rug.hCells)).toBeGreaterThanOrEqual(4);
+
+      level = 6; cheatLocationKey = 'bathroom'; generateLevel();
+      const wet = decorItems.find(d => d.ruleKind === 'bathroomWet');
+      const dry = decorItems.find(d => d.ruleKind === 'bathroomDry');
+      expect(wet, `bathroom wet seed=${seed}`).toBeTruthy();
+      expect(dry, `bathroom dry seed=${seed}`).toBeTruthy();
+      expect(wet.wCells).toBeGreaterThanOrEqual(8);
+      expect(wet.hCells).toBeGreaterThanOrEqual(6);
+      expect(rectsOverlapCells(itemCellRect(wet), itemCellRect(dry))).toBe(true);
+
+      level = 11; cheatLocationKey = 'kitchen'; generateLevel();
+      const food = decorItems.find(d => d.ruleKind === 'kitchenFood');
+      expect(food, `kitchen seed=${seed}`).toBeTruthy();
+      expect(Math.min(food.wCells, food.hCells)).toBeGreaterThanOrEqual(3);
+
+      level = 16; cheatLocationKey = 'street'; generateLevel();
+      const grass = decorItems.find(d => d.ruleKind === 'streetGrass');
+      expect(grass, `street seed=${seed}`).toBeTruthy();
+      expect(Math.max(grass.wCells, grass.hCells)).toBeGreaterThanOrEqual(9);
+      expect(Math.min(grass.wCells, grass.hCells)).toBeGreaterThanOrEqual(6);
+    }
+  });
+
+  it('keeps every hero ground zone clear of obstacle footprints', () => {
+    const cases = [
+      { levels:[1,5], key:'hall', ruleKind:'hallRug' },
+      { levels:[6,10], key:'bathroom', ruleKind:'bathroomWet' },
+      { levels:[16,20], key:'street', ruleKind:'streetGrass' },
+    ];
+
+    for (let seed = 0; seed < 8; seed++) {
+      for (const testCase of cases) {
+        for (const testLevel of testCase.levels) {
+          globalSeed = seed * 4513 + testLevel;
+          level = testLevel;
+          cheatLocationKey = testCase.key;
+          generateLevel();
+          const zone = decorItems.find(d => d.ruleKind === testCase.ruleKind);
+          expect(zone, `${testCase.key} L${testLevel} seed=${seed}`).toBeTruthy();
+          for (const ob of obstacles) {
+            expect(
+              rectsOverlapCells(itemCellRect(zone), itemCellRect(ob)),
+              `${testCase.key} L${testLevel} seed=${seed}: hero zone overlaps ${ob.id}`
+            ).toBe(false);
+          }
+        }
+      }
+    }
   });
 
   it('decorItems array exists after generateLevel()', () => {
@@ -678,6 +785,7 @@ describe('generateLevel()', () => {
       const b = getPlayBounds();
       const decorCellMap = new Map();
       for (const d of decorItems) {
+        if (d.parentRuleId !== undefined) continue; // dry mat intentionally sits inside the wet zone
         const col = Math.round((d.x - b.left) / GRID);
         const row = Math.round((d.y - b.top) / GRID);
         for (let r = row; r < row + d.hCells; r++) {
@@ -694,7 +802,7 @@ describe('generateLevel()', () => {
     }
   });
 
-  it('normal decor items keep a 1-cell visual margin from obstacle grid cells', () => {
+  it('small authored accents keep a 1-cell visual margin from obstacle grid cells', () => {
     for (let s = 0; s < 10; s++) {
       globalSeed = s * 1777;
       level = 6;
@@ -703,7 +811,7 @@ describe('generateLevel()', () => {
       generateLevel();
 
       for (const d of decorItems) {
-        if (d.wallEmbed) continue;
+        if (d.wallEmbed || ['hallRug','bathroomWet','streetGrass'].includes(d.ruleKind)) continue;
         const decorRect = itemCellRect(d);
         for (const ob of obstacles) {
           expect(
@@ -833,6 +941,51 @@ describe('generateLevel()', () => {
       generateLevel();
       expect(bonuses.some(b => b.type === 'pill')).toBe(true);
       expect(bonuses.some(b => b.type === 'catnip')).toBe(true);
+    } finally {
+      BASEMENT.corridorProb = oldCorridorProb;
+      BASEMENT.dfsProb = oldDfsProb;
+    }
+  });
+
+  it('spreads bonuses across the map and keeps them off fixed fixtures', () => {
+    const oldCorridorProb = BASEMENT.corridorProb;
+    const oldDfsProb = BASEMENT.dfsProb;
+    BASEMENT.corridorProb = 0;
+    BASEMENT.dfsProb = 0;
+    try {
+      const representativeLevels = [1, 5, 6, 10, 11, 15, 16, 20, 21, 25];
+      for (let seed = 0; seed < 5; seed++) {
+        for (const testLevel of representativeLevels) {
+          level = testLevel;
+          globalSeed = seed * 104729 + testLevel;
+          generateLevel();
+          const fixedCells = buildLevelVisualReservationCells(currentLocation, currentLevelProgression);
+          const mechanicRects = decorItems
+            .filter(d => d.authoredHero && !d.wallEmbed)
+            .map(d => expandTestRect(itemCellRect(d), 1));
+          for (let i = 0; i < bonuses.length; i++) {
+            const a = pixelToCell(bonuses[i].x, bonuses[i].y);
+            expect(
+              fixedCells.has(cellKey(a.col, a.row)),
+              `L${testLevel} seed=${seed}: bonus overlaps a fixed fixture`
+            ).toBe(false);
+            for (const mechanicRect of mechanicRects) {
+              expect(
+                rectsOverlapCells({ col:a.col, row:a.row, wCells:1, hCells:1 }, mechanicRect),
+                `L${testLevel} seed=${seed}: bonus overlaps a mechanic zone`
+              ).toBe(false);
+            }
+            for (let j = i + 1; j < bonuses.length; j++) {
+              const b = pixelToCell(bonuses[j].x, bonuses[j].y);
+              const distanceSq = (a.col - b.col) ** 2 + (a.row - b.row) ** 2;
+              expect(
+                distanceSq,
+                `L${testLevel} seed=${seed}: bonuses ${i}/${j} are clustered`
+              ).toBeGreaterThanOrEqual(16);
+            }
+          }
+        }
+      }
     } finally {
       BASEMENT.corridorProb = oldCorridorProb;
       BASEMENT.dfsProb = oldDfsProb;

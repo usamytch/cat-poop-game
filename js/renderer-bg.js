@@ -137,23 +137,21 @@ function _drawDecorItemTo(bctx, d) {
     bctx.translate(x+w/2,y+h/2); bctx.rotate(d.rotation || 0); bctx.translate(-x-w/2,-y-h/2);
     _drawWallEmbedSocketTo(bctx,d,false);
   }
-  bctx.globalAlpha = 0.38;
+  bctx.globalAlpha = d.authoredHero ? 0.58 : 0.26;
   switch (drawStyle) {
     case "rug": {
-      bctx.fillStyle = p.accent;
+      const heroRug = d.ruleKind === "hallRug";
+      bctx.fillStyle = heroRug ? "#b95f53" : p.accent;
       bctx.beginPath(); bctx.roundRect(x + 6, y + 6, w - 12, h - 12, 12); bctx.fill();
-      bctx.strokeStyle = p.trim; bctx.lineWidth = 4;
+      bctx.strokeStyle = heroRug ? "#f0c478" : p.trim; bctx.lineWidth = heroRug ? 6 : 4;
       bctx.beginPath(); bctx.roundRect(x + 10, y + 10, w - 20, h - 20, 8); bctx.stroke();
-      bctx.strokeStyle = p.trim; bctx.lineWidth = 2;
-      bctx.beginPath();
-      bctx.moveTo(x + w/2, y + 14); bctx.lineTo(x + w/2, y + h - 14);
-      bctx.moveTo(x + 14, y + h/2); bctx.lineTo(x + w - 14, y + h/2);
-      bctx.stroke();
-      bctx.globalAlpha = 0.24;
-      _softLineTo(bctx, x + 22, y + 24, x + w - 22, y + 24, p.trim, 2);
-      _softLineTo(bctx, x + 22, y + h - 24, x + w - 22, y + h - 24, p.trim, 2);
-      _simpleWeaveTo(bctx, x + 18, y + 18, w - 36, h - 36, p.trim);
-      _cornerDotsTo(bctx, x + 12, y + 12, w - 24, h - 24, p.trim);
+      bctx.globalAlpha = heroRug ? 0.22 : 0.16;
+      bctx.fillStyle = heroRug ? "#fff0bd" : p.trim;
+      if (w >= h) {
+        bctx.beginPath(); bctx.roundRect(x + 26, y + h/2 - 18, w - 52, 36, 18); bctx.fill();
+      } else {
+        bctx.beginPath(); bctx.roundRect(x + w/2 - 18, y + 26, 36, h - 52, 18); bctx.fill();
+      }
       break;
     }
     case "mat": {
@@ -169,47 +167,46 @@ function _drawDecorItemTo(bctx, d) {
     case "bathmat": {
       bctx.fillStyle = "#f0e8d8";
       bctx.beginPath(); bctx.roundRect(x + 4, y + 4, w - 8, h - 8, 10); bctx.fill();
-      bctx.strokeStyle = "#c8b89a"; bctx.lineWidth = 2;
-      for (let i = 0; i < 4; i++) {
-        bctx.beginPath();
-        bctx.moveTo(x + 8 + i * ((w - 16) / 3), y + 8);
-        bctx.lineTo(x + 8 + i * ((w - 16) / 3), y + h - 8);
-        bctx.stroke();
-      }
-      bctx.globalAlpha = 0.42;
-      _softLineTo(bctx, x + 14, y + 18, x + w - 14, y + 18, "#d6c7aa", 2);
-      _softLineTo(bctx, x + 14, y + h - 18, x + w - 14, y + h - 18, "#d6c7aa", 2);
-      _cornerDotsTo(bctx, x + 4, y + 4, w - 8, h - 8, "#c8b89a");
+      bctx.globalAlpha = 0.34;
+      bctx.fillStyle = "#d6c7aa";
+      bctx.beginPath(); bctx.roundRect(x + 18, y + 18, w - 36, h - 36, 8); bctx.fill();
       break;
     }
     case "tiles_decor": {
-      // Lower alpha for tile grid — it's a dense pattern and looks like a debug overlay at 0.38
-      bctx.globalAlpha = 0.16;
-      bctx.strokeStyle = p.trim; bctx.lineWidth = 1;
-      bctx.fillStyle = p.trim;
-      const tileSize = GRID / 2;
-      for (let ty = y; ty < y + h; ty += tileSize) {
-        for (let tx = x; tx < x + w; tx += tileSize) {
-          bctx.beginPath();
-          bctx.roundRect(tx + 2, ty + 2, tileSize - 4, tileSize - 4, 3);
-          bctx.stroke();
-          if ((((tx - x) / tileSize + (ty - y) / tileSize) | 0) % 2 === 0) {
-            bctx.beginPath();
-            bctx.arc(tx + tileSize / 2, ty + tileSize / 2, 2.2, 0, Math.PI * 2);
-            bctx.fill();
-          }
-        }
-      }
+      const heroWet = d.ruleKind === "bathroomWet";
+      bctx.globalAlpha = heroWet ? 0.34 : 0.14;
+      bctx.fillStyle = heroWet ? "#85d4e8" : p.accent;
+      bctx.beginPath(); bctx.roundRect(x + 4, y + 4, w - 8, h - 8, 28); bctx.fill();
+      bctx.globalAlpha = heroWet ? 0.30 : 0.14;
+      bctx.strokeStyle = heroWet ? "#d9f7ff" : p.trim; bctx.lineWidth = 3;
+      bctx.fillStyle = heroWet ? "#d9f7ff" : p.trim;
+      bctx.beginPath(); bctx.roundRect(x + 12, y + 12, w - 24, h - 24, 22); bctx.stroke();
+      break;
+    }
+    case "food_spot": {
+      bctx.globalAlpha = 0.30;
+      bctx.fillStyle = "#e4b85f";
+      bctx.beginPath(); bctx.ellipse(x + w/2, y + h/2, w/2 - 6, h/2 - 8, -0.08, 0, Math.PI*2); bctx.fill();
+      bctx.strokeStyle = "#8f5f2e";
+      bctx.lineWidth = 4;
+      bctx.beginPath(); bctx.ellipse(x + w/2, y + h/2, w/2 - 14, h/2 - 16, -0.08, 0, Math.PI*2); bctx.stroke();
+      bctx.globalAlpha = 0.42;
+      _cornerDotsTo(bctx, x + 10, y + 10, w - 20, h - 20, "#7b4c25");
       break;
     }
     case "patch": {
-      bctx.fillStyle = "#8faf6f";
-      bctx.beginPath(); bctx.ellipse(x + w/2, y + h/2, w/2 - 4, h/2 - 4, 0, 0, Math.PI*2); bctx.fill();
-      bctx.globalAlpha = 0.6;
-      bctx.fillStyle = "#6f8f4f"; bctx.font = "14px Arial"; bctx.textAlign = "center";
-      bctx.fillText("🌿", x + w/2, y + h/2 + 5);
-      bctx.globalAlpha = 0.28;
-      _softLineTo(bctx, x + w*0.24, y + h*0.48, x + w*0.76, y + h*0.52, "#5f7f45", 2);
+      bctx.fillStyle = "#769c57";
+      bctx.beginPath();
+      bctx.moveTo(x + w*0.10, y + h*0.55);
+      bctx.bezierCurveTo(x + w*0.08, y + h*0.20, x + w*0.32, y + h*0.08, x + w*0.50, y + h*0.18);
+      bctx.bezierCurveTo(x + w*0.70, y + h*0.04, x + w*0.94, y + h*0.24, x + w*0.90, y + h*0.52);
+      bctx.bezierCurveTo(x + w*0.98, y + h*0.78, x + w*0.70, y + h*0.94, x + w*0.48, y + h*0.84);
+      bctx.bezierCurveTo(x + w*0.28, y + h*0.96, x + w*0.06, y + h*0.82, x + w*0.10, y + h*0.55);
+      bctx.closePath(); bctx.fill();
+      bctx.globalAlpha = 0.18;
+      bctx.fillStyle = "#d7ebaf";
+      bctx.beginPath(); bctx.ellipse(x + w*0.38, y + h*0.40, w*0.18, h*0.12, -0.18, 0, Math.PI*2); bctx.fill();
+      bctx.beginPath(); bctx.ellipse(x + w*0.68, y + h*0.66, w*0.14, h*0.10, 0.12, 0, Math.PI*2); bctx.fill();
       break;
     }
     case "stone": {
@@ -364,33 +361,33 @@ function _drawDecorItemTo(bctx, d) {
   if (d.wallEmbed) _drawWallEmbedSocketTo(bctx,d,true);
   // Интерактивные зоны получают читаемый, но дешёвый знак прямо в offscreen.
   if (d.ruleKind === "hallRug") {
-    bctx.globalAlpha = 0.58;
+    bctx.globalAlpha = 0.72;
     bctx.strokeStyle = "#fff3b0";
-    bctx.lineWidth = 3;
-    const cy = y + h / 2;
-    for (let i = -1; i <= 1; i++) {
-      const ax = x + w / 2 + i * 24;
-      bctx.beginPath();
-      bctx.moveTo(ax - 9, cy + 8); bctx.lineTo(ax, cy); bctx.lineTo(ax - 9, cy - 8);
-      bctx.stroke();
+    bctx.lineWidth = 4;
+    if (w >= h) {
+      const cy = y + h / 2;
+      for (let i = -1; i <= 1; i++) {
+        const ax = x + w / 2 + i * 52;
+        bctx.beginPath();
+        bctx.moveTo(ax - 11, cy + 10); bctx.lineTo(ax, cy); bctx.lineTo(ax - 11, cy - 10);
+        bctx.stroke();
+      }
+    } else {
+      const cx = x + w / 2;
+      for (let i = -1; i <= 1; i++) {
+        const ay = y + h / 2 + i * 52;
+        bctx.beginPath();
+        bctx.moveTo(cx - 10, ay - 11); bctx.lineTo(cx, ay); bctx.lineTo(cx + 10, ay - 11);
+        bctx.stroke();
+      }
     }
   } else if (d.ruleKind === "bathroomWet") {
-    bctx.globalAlpha = 0.32;
+    bctx.globalAlpha = 0.42;
     bctx.fillStyle = "#b7f0ff";
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 4; i++) {
       bctx.beginPath();
-      bctx.ellipse(x + 18 + (i * 31) % Math.max(24, w - 30), y + 18 + (i * 19) % Math.max(24, h - 30), 8, 3, 0.3, 0, Math.PI * 2);
+      bctx.ellipse(x + 28 + (i * 57) % Math.max(42, w - 52), y + 26 + (i * 37) % Math.max(42, h - 48), 14, 5, 0.3, 0, Math.PI * 2);
       bctx.fill();
-    }
-  } else if (d.ruleKind === "streetGrass") {
-    bctx.globalAlpha = 0.78;
-    bctx.strokeStyle = "#365f2b";
-    bctx.lineWidth = 3;
-    for (let gx = x + 12; gx < x + w - 8; gx += 16) {
-      bctx.beginPath();
-      bctx.moveTo(gx, y + h - 8);
-      bctx.quadraticCurveTo(gx - 7, y + h * 0.55, gx + 2, y + 12);
-      bctx.stroke();
     }
   }
   bctx.globalAlpha = 1;
@@ -781,11 +778,22 @@ function drawLocationRuleDynamic() {
       if (d.ruleKind !== "kitchenFood" || d.ruleConsumed) continue;
       const cx = d.x + d.width / 2;
       const cy = d.y + d.height / 2;
+      const plateRadius = Math.min(42, Math.max(30, Math.min(d.width, d.height) * 0.25));
       ctx.save();
-      ctx.fillStyle = "rgba(255,248,220,0.88)";
-      ctx.beginPath(); ctx.ellipse(cx, cy + 8, 25, 11, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = "rgba(130,70,20,0.55)"; ctx.lineWidth = 2; ctx.stroke();
-      drawEmoji("🍗", cx, cy, 30);
+      ctx.fillStyle = "rgba(255,215,110,0.16)";
+      ctx.beginPath(); ctx.arc(cx, cy, plateRadius * 1.55, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "rgba(255,248,220,0.94)";
+      ctx.beginPath(); ctx.ellipse(cx, cy + 8, plateRadius, plateRadius * 0.44, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "rgba(130,70,20,0.62)"; ctx.lineWidth = 3; ctx.stroke();
+      drawEmoji("🍗", cx, cy, plateRadius * 1.18);
+      ctx.strokeStyle = "rgba(255,248,220,0.58)";
+      ctx.lineWidth = 2;
+      for (let i = -1; i <= 1; i++) {
+        ctx.beginPath();
+        ctx.moveTo(cx + i * 11, cy - plateRadius * 0.46);
+        ctx.quadraticCurveTo(cx + i * 11 - 7, cy - plateRadius * 0.74, cx + i * 11 + 2, cy - plateRadius);
+        ctx.stroke();
+      }
       ctx.restore();
     }
   }
@@ -818,16 +826,10 @@ function drawLocationRuleForeground() {
   const grass = _entityCenterInRuleDecor(player, "streetGrass");
   if (!grass) return;
   ctx.save();
-  ctx.strokeStyle = locationRuleState.streetHidden ? "rgba(55,105,42,0.96)" : "rgba(65,120,48,0.80)";
-  ctx.lineWidth = 4;
-  const baseY = player.y + player.size + 5;
-  for (let i = 0; i < 5; i++) {
-    const x = player.x - 3 + i * 11;
-    ctx.beginPath();
-    ctx.moveTo(x, baseY);
-    ctx.quadraticCurveTo(x - 5, baseY - 17, x + 2, baseY - 34 - (i % 2) * 7);
-    ctx.stroke();
-  }
+  ctx.fillStyle = locationRuleState.streetHidden ? "rgba(55,105,42,0.52)" : "rgba(65,120,48,0.28)";
+  ctx.beginPath();
+  ctx.ellipse(player.x + player.size/2, player.y + player.size - 2, 32, 13, 0, 0, Math.PI*2);
+  ctx.fill();
   if (locationRuleState.streetHidden) {
     ctx.fillStyle = "rgba(20,45,16,0.82)";
     ctx.beginPath(); ctx.roundRect(player.x - 9, player.y - 25, 54, 22, 10); ctx.fill();
@@ -843,9 +845,9 @@ function drawLocationRuleForeground() {
 // Все паттерны рисуются с низкой прозрачностью поверх базового цвета пола.
 // Это создаёт текстуру без перегруза — едва заметно, но убирает "пустоту".
 
-// Паркет ёлочкой (hall, country) — чередующиеся диагональные полосы 20×20px
+// Паркет ёлочкой (hall, country) — крупная спокойная фактура 40×40px
 function _drawParquet(bctx, b, floorY) {
-  const size = 20;
+  const size = 40;
   bctx.strokeStyle = "rgba(0,0,0,1)";
   bctx.lineWidth = 0.8;
   for (let gx = b.left; gx < b.right; gx += size) {
@@ -864,9 +866,9 @@ function _drawParquet(bctx, b, floorY) {
   }
 }
 
-// Шахматная плитка (bathroom) — квадраты 30×30px, каждый второй темнее
+// Шахматная плитка (bathroom) — крупные квадраты 60×60px
 function _drawCheckerboard(bctx, b, floorY) {
-  const size = 30;
+  const size = 60;
   bctx.fillStyle = "rgba(0,0,0,1)";
   for (let gx = b.left; gx < b.right; gx += size) {
     for (let gy = floorY; gy < WORLD.height; gy += size) {
@@ -877,9 +879,9 @@ function _drawCheckerboard(bctx, b, floorY) {
   }
 }
 
-// Горизонтальные доски (kitchen) — полосы 18px с тонкими швами
+// Горизонтальные доски (kitchen) — редкие швы через 36px
 function _drawPlanks(bctx, b, floorY) {
-  const plankH = 18;
+  const plankH = 36;
   bctx.strokeStyle = "rgba(0,0,0,1)";
   bctx.lineWidth = 1;
   // Горизонтальные швы между досками
@@ -890,7 +892,7 @@ function _drawPlanks(bctx, b, floorY) {
     bctx.stroke();
   }
   // Вертикальные стыки — смещены на каждой доске (кирпичная раскладка)
-  const plankW = 80;
+  const plankW = 140;
   let row = 0;
   for (let gy = floorY; gy < WORLD.height; gy += plankH, row++) {
     const offset = (row % 2) * (plankW / 2);
@@ -905,7 +907,7 @@ function _drawPlanks(bctx, b, floorY) {
 
 // Трава с вариациями (street) — noise-based тёмные пятна
 function _drawGrassNoise(bctx, b, floorY, seed) {
-  const step = 12;
+  const step = 24;
   bctx.fillStyle = "rgba(0,0,0,1)";
   for (let gx = b.left; gx < b.right; gx += step) {
     for (let gy = floorY; gy < WORLD.height; gy += step) {
@@ -915,7 +917,7 @@ function _drawGrassNoise(bctx, b, floorY, seed) {
         Math.floor((gy - floorY) / step),
         seed
       );
-      if (n > 0.62) {
+      if (n > 0.72) {
         // Маленькое пятно травы
         bctx.beginPath();
         bctx.ellipse(gx + step / 2, gy + step / 2, step * 0.35, step * 0.25, n * Math.PI, 0, Math.PI * 2);
@@ -959,9 +961,9 @@ function _drawBasementFloor(bctx, b, floorY, seed) {
   }
 }
 
-// Деревянные доски с сучками (country) — широкие доски 24px + случайные сучки
+// Деревянные доски с сучками (country) — широкие доски 48px + редкие сучки
 function _drawWoodPlanks(bctx, b, floorY, seed) {
-  const plankH = 24;
+  const plankH = 48;
   bctx.strokeStyle = "rgba(0,0,0,1)";
   bctx.lineWidth = 1.5;
   // Горизонтальные швы
@@ -976,11 +978,11 @@ function _drawWoodPlanks(bctx, b, floorY, seed) {
   bctx.lineWidth = 0.8;
   let knotIdx = 0;
   for (let gy = floorY + plankH / 2; gy < WORLD.height; gy += plankH) {
-    for (let gx = b.left + 40; gx < b.right - 40; gx += 90) {
+    for (let gx = b.left + 60; gx < b.right - 60; gx += 180) {
       const n = valueNoise(knotIdx, Math.floor((gy - floorY) / plankH), seed + 7);
       knotIdx++;
-      if (n > 0.55) {
-        const kx = gx + (n - 0.55) * 60;
+      if (n > 0.65) {
+        const kx = gx + (n - 0.65) * 80;
         bctx.beginPath();
         bctx.ellipse(kx, gy, 6, 4, 0, 0, Math.PI * 2);
         bctx.fill();
@@ -998,7 +1000,7 @@ function _drawFloorPattern(bctx, locationKey, seed) {
   const b = getPlayBounds();
   const floorY = WORLD.height - WORLD.floorHeight;
   bctx.save();
-  bctx.globalAlpha = 0.10; // едва заметно — текстура, не доминанта
+  bctx.globalAlpha = 0.04; // фактура не должна спорить с игровыми объектами
   switch (locationKey) {
     case "hall":     _drawParquet(bctx, b, floorY);              break;
     case "bathroom": _drawCheckerboard(bctx, b, floorY);         break;
@@ -1014,10 +1016,10 @@ function _drawFloorPattern(bctx, locationKey, seed) {
 // Все паттерны рисуются с очень низкой прозрачностью (0.07) — фактура, не узор.
 // Обрезаются clip-регионом стены, не заходят на пол.
 
-// Обои с ромбами (hall) — диагональная сетка, образующая ромбы
+// Обои с ромбами (hall) — редкая диагональная фактура
 function _drawWallDiamonds(bctx) {
   const wallH = WORLD.height - WORLD.floorHeight - 6;
-  const step = 48;
+  const step = 96;
   bctx.strokeStyle = "rgba(0,0,0,1)";
   bctx.lineWidth = 0.7;
   for (let x = -wallH; x < WORLD.width + wallH; x += step) {
@@ -1026,10 +1028,10 @@ function _drawWallDiamonds(bctx) {
   }
 }
 
-// Кафельная плитка на стене (bathroom) — крупные квадраты 60×60px, кирпичная раскладка
+// Кафельная плитка на стене (bathroom) — крупные квадраты 120×120px
 function _drawWallTiles(bctx) {
   const wallH = WORLD.height - WORLD.floorHeight - 6;
-  const size = 60;
+  const size = 120;
   bctx.strokeStyle = "rgba(0,0,0,1)";
   bctx.lineWidth = 1.5;
   for (let y = 0; y < wallH; y += size) {
@@ -1044,10 +1046,10 @@ function _drawWallTiles(bctx) {
   }
 }
 
-// Прямоугольные плитки-кафель (kitchen) — фартук 80×40px
+// Прямоугольные плитки-кафель (kitchen) — спокойная раскладка 160×80px
 function _drawWallKitchenTiles(bctx) {
   const wallH = WORLD.height - WORLD.floorHeight - 6;
-  const tileW = 80, tileH = 40;
+  const tileW = 160, tileH = 80;
   bctx.strokeStyle = "rgba(0,0,0,1)";
   bctx.lineWidth = 1;
   for (let y = 0; y < wallH; y += tileH) {
@@ -1065,7 +1067,7 @@ function _drawWallKitchenTiles(bctx) {
 // Лёгкие горизонтальные полосы неба (street) — атмосферные слои
 function _drawWallSkyBands(bctx) {
   const wallH = WORLD.height - WORLD.floorHeight - 6;
-  const bandH = 28;
+  const bandH = 70;
   bctx.fillStyle = "rgba(255,255,255,1)";
   for (let y = 0; y < wallH; y += bandH * 2) {
     bctx.fillRect(0, y, WORLD.width, bandH * 0.25);
@@ -1106,18 +1108,14 @@ function _drawBasementWall(bctx, seed) {
   }
 }
 
-// Вагонка / горизонтальные доски (country) — широкие доски 32px с тенью
+// Вагонка / горизонтальные доски (country) — редкие широкие доски 64px
 function _drawWallPlanks(bctx, seed) {
   const wallH = WORLD.height - WORLD.floorHeight - 6;
-  const plankH = 32;
+  const plankH = 64;
   bctx.strokeStyle = "rgba(0,0,0,1)";
   bctx.lineWidth = 1.2;
   for (let y = 0; y < wallH; y += plankH) {
     bctx.beginPath(); bctx.moveTo(0, y); bctx.lineTo(WORLD.width, y); bctx.stroke();
-    // Тонкая тень под каждой доской
-    bctx.lineWidth = 0.4;
-    bctx.beginPath(); bctx.moveTo(0, y + 3); bctx.lineTo(WORLD.width, y + 3); bctx.stroke();
-    bctx.lineWidth = 1.2;
   }
   // Редкие вертикальные стыки (как у вагонки)
   bctx.lineWidth = 0.6;
@@ -1140,7 +1138,7 @@ function _drawWallPattern(bctx, locationKey, seed) {
   bctx.beginPath();
   bctx.rect(0, 0, WORLD.width, wallH);
   bctx.clip();
-  bctx.globalAlpha = 0.07; // очень тонко — фактура, не доминанта
+  bctx.globalAlpha = 0.035; // очень тонко — фактура, не доминанта
   switch (locationKey) {
     case "hall":     _drawWallDiamonds(bctx);         break;
     case "bathroom": _drawWallTiles(bctx);             break;
@@ -1156,7 +1154,6 @@ function _drawCountrySurrealBackground(bctx) {
   if (currentLocation.key !== "country") return;
   const step = (currentLevelProgression || getLevelProgression(level)).actStep;
   const intensity = step / ACT.length;
-  const floorBottom = WORLD.height - WORLD.floorHeight - 6;
   bctx.save();
   bctx.globalAlpha = 0.08 + intensity * 0.16;
 
@@ -1169,26 +1166,16 @@ function _drawCountrySurrealBackground(bctx) {
     bctx.beginPath(); bctx.arc(sx, sy, 34 + i * 24 * intensity, 0, Math.PI * 2); bctx.fill();
   }
 
-  bctx.strokeStyle = "#5c276f";
-  bctx.lineWidth = 5;
-  const waveCount = 2 + step;
-  for (let i = 0; i < waveCount; i++) {
-    const y = 250 + i * ((floorBottom - 270) / Math.max(1, waveCount - 1));
-    bctx.beginPath();
-    bctx.moveTo(0, y);
-    bctx.bezierCurveTo(260, y - 45 * intensity, 720, y + 55 * intensity, WORLD.width, y - 8);
-    bctx.stroke();
-  }
+  // Одна широкая цветовая волна вместо сетки пересекающихся линий.
+  bctx.globalAlpha *= 0.58;
+  bctx.fillStyle = "#b75bc3";
+  bctx.beginPath();
+  bctx.moveTo(0, 286);
+  bctx.bezierCurveTo(300, 238 - 30 * intensity, 720, 342 + 24 * intensity, WORLD.width, 274);
+  bctx.lineTo(WORLD.width, 318);
+  bctx.bezierCurveTo(760, 380 + 18 * intensity, 310, 282 - 18 * intensity, 0, 336);
+  bctx.closePath(); bctx.fill();
 
-  // Парящие ящики и отдельные тени становятся заметнее по мере трипа.
-  for (let i = 0; i < step + 1; i++) {
-    const x = 120 + ((i * 197 + levelSeed) % 860);
-    const y = 150 + ((i * 83 + levelSeed) % 280);
-    bctx.fillStyle = colors[(i + 1) % colors.length];
-    bctx.beginPath(); bctx.roundRect(x, y, 34, 20, 7); bctx.fill();
-    bctx.fillStyle = "rgba(40,15,55,0.60)";
-    bctx.beginPath(); bctx.ellipse(x + 42, y + 42, 28, 8, 0.2, 0, Math.PI * 2); bctx.fill();
-  }
   bctx.restore();
 }
 
@@ -1208,7 +1195,7 @@ function _drawBgTo(bctx) {
 
   const dec = currentLocation.decorations;
   if (dec.includes("window"))   { _rrectTo(bctx,70,70,170,120,18,"#dff4ff"); _strokeRrectTo(bctx,70,70,170,120,18,p.trim,6); _softLineTo(bctx,155,74,155,186,p.trim,4); _softLineTo(bctx,74,130,236,130,p.trim,4); _softLineTo(bctx,92,92,128,92,"rgba(255,255,255,0.55)",5); }
-  if (dec.includes("painting")) { _rrectTo(bctx,WORLD.width-260,80,150,90,14,p.accent); _strokeRrectTo(bctx,WORLD.width-260,80,150,90,14,p.trim,5); bctx.fillStyle="rgba(120,80,40,0.25)"; bctx.beginPath(); bctx.arc(WORLD.width-185,125,24,0,Math.PI*2); bctx.fill(); _softLineTo(bctx,WORLD.width-240,150,WORLD.width-130,150,"rgba(255,255,255,0.18)",3); }
+  if (dec.includes("painting")) { const px=WORLD.width-420; _rrectTo(bctx,px,80,150,90,14,p.accent); _strokeRrectTo(bctx,px,80,150,90,14,p.trim,5); bctx.fillStyle="rgba(120,80,40,0.25)"; bctx.beginPath(); bctx.arc(px+75,125,24,0,Math.PI*2); bctx.fill(); _softLineTo(bctx,px+20,150,px+130,150,"rgba(255,255,255,0.18)",3); }
   if (dec.includes("lamp"))     { _rrectTo(bctx,WORLD.width-120,70,8,120,4,p.trim); _rrectTo(bctx,WORLD.width-150,90,70,40,20,p.accent); _softLineTo(bctx,WORLD.width-136,102,WORLD.width-104,102,"rgba(255,255,255,0.28)",4); }
   if (dec.includes("mirror"))   { _rrectTo(bctx,WORLD.width-250,70,120,150,20,"#f7fbff"); _strokeRrectTo(bctx,WORLD.width-250,70,120,150,20,p.trim,6); _softLineTo(bctx,WORLD.width-228,94,WORLD.width-186,94,"rgba(255,255,255,0.85)",5); _softLineTo(bctx,WORLD.width-146,102,WORLD.width-146,188,"rgba(160,190,205,0.45)",4); }
   if (dec.includes("tiles"))    { bctx.strokeStyle="rgba(255,255,255,0.35)"; bctx.lineWidth=1; for (let tx=0; tx<WORLD.width; tx+=60) { bctx.beginPath(); bctx.moveTo(tx,0); bctx.lineTo(tx,WORLD.height-WORLD.floorHeight); bctx.stroke(); } for (let ty=0; ty<WORLD.height-WORLD.floorHeight; ty+=60) { bctx.beginPath(); bctx.moveTo(0,ty); bctx.lineTo(WORLD.width,ty); bctx.stroke(); } }
@@ -1220,7 +1207,7 @@ function _drawBgTo(bctx) {
   if (dec.includes("fence"))    { bctx.fillStyle="#d8c39a"; for (let fx=0; fx<WORLD.width; fx+=34) { _rrectTo(bctx,fx,WORLD.height-WORLD.floorHeight-70,18,70,4,"#d8c39a"); } _rrectTo(bctx,0,WORLD.height-WORLD.floorHeight-48,WORLD.width,10,4,"#d8c39a"); }
   if (dec.includes("sun"))      { bctx.fillStyle="#ffd54f"; bctx.beginPath(); bctx.arc(WORLD.width-120,90,34,0,Math.PI*2); bctx.fill(); }
   if (dec.includes("fireplace")){ _rrectTo(bctx,WORLD.width-260,90,170,150,16,"#c79a6d"); _rrectTo(bctx,WORLD.width-220,130,90,80,12,"#5a3420"); _softLineTo(bctx,WORLD.width-238,108,WORLD.width-130,108,"rgba(255,255,255,0.16)",3); bctx.fillStyle="#ffb347"; bctx.beginPath(); bctx.arc(WORLD.width-175,185,18,0,Math.PI*2); bctx.fill(); }
-  if (dec.includes("rack"))     { _rrectTo(bctx,90,80,10,170,4,p.trim); _rrectTo(bctx,90,80,120,10,4,p.trim); _rrectTo(bctx,90,160,120,10,4,p.trim); }
+  if (dec.includes("rack"))     { _rrectTo(bctx,330,70,10,170,4,p.trim); _rrectTo(bctx,330,70,120,10,4,p.trim); _rrectTo(bctx,330,150,120,10,4,p.trim); }
   _drawCountrySurrealBackground(bctx);
   // ===== ПОДВАЛ =====
   if (dec.includes("cobweb")) {

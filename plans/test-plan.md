@@ -25,18 +25,19 @@ npx vitest run tests/integration/play-feel-regression.test.js
 | `tests/game-events.test.js` | Контракт синхронной доменной шины событий |
 | `tests/session-telemetry.test.js` | Локальные метрики, JSON/replay и bounded 100 000-event soak |
 | `tests/architecture-boundaries.test.js` | Статическая защита state/event границ от обратного срастания |
+| `tests/file-launch.test.js` | Finder/`file://` fallback, синхронность с ESM-источниками и порядок classic-скриптов |
 | `tests/audio.test.js` | Web Audio моки, звуковые эффекты, темы локаций, reverse panic |
 | `tests/feedback.test.js` | Pressure/critical/imminent, гистерезис, 3-tick hit-stop и visual/collision размеры |
 | `tests/math.test.js` | `clamp`, RNG, геометрия |
 | `tests/utils.test.js` | границы поля, rect helpers, столкновения, `escapeObstacles` |
 | `tests/config.test.js` | `DIFF`, `WORLD`, `BONUS_TYPES`, каталоги, `BASEMENT` |
 | `tests/bonuses.test.js` | эффекты бонусов и таймеры |
-| `tests/particles.test.js` | конфетти, лужи, combo popups, emoji cache |
+| `tests/particles.test.js` | конфетти, лужи, combo popups, emoji cache и очистка между уровнями |
 | `tests/projectiles.test.js` | выстрелы, попадания, промахи, combo |
 | `tests/player.test.js` | движение кота, срочность, авария, лоток, паника, бонусы |
 | `tests/owner.test.js` | активация хозяина, бегство, поимка, catnip, speed cap |
 | `tests/owner-grid.test.js` | grid-node движение, repath hysteresis, self-loop guard |
-| `tests/level.test.js` | генерация уровней, препятствия, подвал |
+| `tests/level.test.js` | генерация, крупные зоны механик, визуальные резервы, разнос бонусов, лоток и подвал |
 | `tests/location-rules.test.js` | ковры, скольжение, еда, трава, обе фазы и performance contract Дачи |
 | `tests/grid.test.js` | сетка, занятость клеток, `aStarPath` |
 | `tests/game.test.js` | состояние игры, старт, respawn, ввод |
@@ -69,6 +70,13 @@ npx vitest run tests/integration/play-feel-regression.test.js
 - Рекорды `campaign/endless × normal/chaos` не смешиваются; профиль `cpg_profile_v2` не содержит постоянных балансных усилений.
 - Daily Seed и Daily-режим отсутствуют: новый забег случаен, `R` повторяет только явно показанный seed завершившегося забега.
 - Каждая обычная локация имеет одно правило; Дача перестраивает offscreen-фон только на музыкальной границе и не материализует мебель поверх персонажа.
+- Подсказка правила показывается только на `1/5`; на остальных четырёх уровнях
+  акта, включая пик, повторной карточки нет.
+- Ковёр, мокрая зона и поляна сохраняют минимальные размеры `9×4`, `8×6` и
+  `9×6`, не пересекают препятствия, лоток и спавн; во Дворе всегда одна поляна.
+- Лоток не пересекает fixed fixtures и оставляет снизу/по бокам клетку воздуха;
+  бонусы не лежат на fixtures/зонах механик и держат дистанцию не менее 4 клеток.
+- Частицы завершённого уровня очищаются до появления следующей карты.
 - Подвал появляется с вероятностью 8% на уровнях 9–19 и одним взаимоисключающим броском 10% DFS + 8% corridor на 20+.
 - Паника начинается при `urge / maxUrge > 0.75`, переходит в critical на 85% и imminent на 95%; авария остаётся при `urge >= maxUrge`.
 - Для каждой локации есть обычная тема, pressure ×1.10 с исходным порядком нот и reverse panic ×1.38; переход сохраняет музыкальную долю.
@@ -104,4 +112,6 @@ npx vitest run tests/integration/play-feel-regression.test.js
 - Любая правка обучения требует `tests/tutorial.test.js`, релевантные `game/player/owner/touch`-тесты и сценарный smoke-test во встроенном браузере.
 - Любая правка HUD требует `tests/hud.test.js` и browser screenshots обычного, tutorial, panic и touch-состояний.
 - Любая правка формата забега требует `tests/run.test.js`, проверки победы L25, перехода Endless L25→L26, межактового выбора на desktop/touch и итоговых экранов победы/поражения.
-- Для touch screenshot на desktop используется `?touch=1`: проверить старт, playing, panic, safe corridor HUD, карточку правила и карточку `5/5` в landscape.
+- Для touch screenshot на desktop используется `?touch=1`: проверить старт,
+  playing, panic, safe corridor HUD, карточку правила на `1/5` и пик `5/5` без
+  повторной карточки в landscape.

@@ -72,9 +72,11 @@ function resetLocationRuleState(key = "none") {
   locationRuleState.countryPendingCount = 0;
   locationRuleState.countryConservativePathSteps = 0;
   for (const d of decorItems) {
-    delete d.ruleKind;
-    delete d.ruleConsumed;
-    delete d.ruleId;
+    if (!d.authoredHero) {
+      delete d.ruleKind;
+      delete d.ruleId;
+    }
+    d.ruleConsumed = false;
   }
   for (const ob of obstacles) {
     delete ob.surrealRule;
@@ -95,6 +97,41 @@ function _markDecorRule(count, kind, drawStyle) {
     if (drawStyle) d.drawStyle = drawStyle;
   }
   return limit;
+}
+
+function _hasDecorRule(kind) {
+  return decorItems.some(d => d.ruleKind === kind);
+}
+
+function _markCountryRuleObstacles(maxMarked) {
+  const available = obstacles.filter(ob => !ob.moving);
+  const selected = [];
+
+  // Start with the largest readable silhouette, then spread the remaining
+  // phase objects across the room instead of taking generation order.
+  while (selected.length < maxMarked && available.length > 0) {
+    let bestIndex = 0;
+    let bestScore = -Infinity;
+    for (let i = 0; i < available.length; i++) {
+      const ob = available[i];
+      const areaScore = ob.wCells * ob.hCells * 18;
+      let spreadScore = 0;
+      if (selected.length > 0) {
+        spreadScore = Math.min(...selected.map(other => {
+          const dx = (ob.col + ob.wCells / 2) - (other.col + other.wCells / 2);
+          const dy = (ob.row + ob.hCells / 2) - (other.row + other.hCells / 2);
+          return dx * dx + dy * dy;
+        }));
+      }
+      const score = areaScore + spreadScore;
+      if (score > bestScore) {
+        bestScore = score;
+        bestIndex = i;
+      }
+    }
+    selected.push(available.splice(bestIndex, 1)[0]);
+  }
+  return selected;
 }
 
 function _entityOverlapsObstacle(entity, ob) {
@@ -135,26 +172,28 @@ function initLocationRule(progression) {
 
   const step = progression.actStep;
   if (currentLocation.key === "hall") {
-    _markDecorRule(Math.min(3, 1 + Math.floor(step / 2)), "hallRug", "rug");
+    if (!_hasDecorRule("hallRug")) _markDecorRule(1, "hallRug", "rug");
   } else if (currentLocation.key === "bathroom") {
-    const wetCount = Math.min(3, 1 + Math.floor(step / 2));
-    _markDecorRule(wetCount, "bathroomWet", "tiles_decor");
-    if (decorItems.length > wetCount) {
-      const dry = decorItems[wetCount];
+    if (!_hasDecorRule("bathroomWet")) _markDecorRule(1, "bathroomWet", "tiles_decor");
+    if (!_hasDecorRule("bathroomDry") && decorItems.length > 1) {
+      const dry = decorItems[1];
       dry.ruleKind = "bathroomDry";
-      dry.ruleId = wetCount;
+      dry.ruleId = 1;
       dry.ruleConsumed = false;
       dry.drawStyle = "bathmat";
     }
   } else if (currentLocation.key === "kitchen") {
-    _markDecorRule(Math.min(3, 1 + Math.floor(step / 2)), "kitchenFood");
+    if (!_hasDecorRule("kitchenFood")) {
+      _markDecorRule(Math.min(3, 1 + Math.floor((step - 1) / 2)), "kitchenFood", "food_spot");
+    }
   } else if (currentLocation.key === "street") {
-    _markDecorRule(Math.min(4, 2 + Math.floor(step / 2)), "streetGrass", "patch");
+    if (!_hasDecorRule("streetGrass")) {
+      _markDecorRule(step >= 4 ? 2 : 1, "streetGrass", "patch");
+    }
   } else if (currentLocation.key === "country") {
-    const maxMarked = Math.min(LOCATION_RULES.country.maxSurrealObstacles, 2 + step);
+    const maxMarked = Math.min(LOCATION_RULES.country.maxSurrealObstacles, 2 + Math.ceil(step / 2));
     let marked = 0;
-    for (const ob of obstacles) {
-      if (ob.moving || marked >= maxMarked) continue;
+    for (const ob of _markCountryRuleObstacles(maxMarked)) {
       ob.surrealRule = true;
       ob.surrealGroup = marked % 2;
       ob.ruleSolid = ob.surrealGroup === locationRuleState.countryPhase;
@@ -372,12 +411,11 @@ function locationRuleCellReserved(col, row) {
 function shouldShowLocationRuleBanner() {
   if (locationRuleState.key === "none" || locationRuleState.key === "tutorial") return false;
   if (levelMessageTimer <= 0) return false;
-  return locationRuleState.key === "basement" ||
-    locationRuleState.actStep === 1 || locationRuleState.actStep === ACT.length;
+  return locationRuleState.key === "basement" || locationRuleState.actStep === 1;
 }
 
 function getLocationRuleBannerTitle() {
   const rule = currentLocation.rule;
   if (!rule) return "";
-  return locationRuleState.actStep === ACT.length ? rule.peakTitle : rule.title;
+  return rule.title;
 }

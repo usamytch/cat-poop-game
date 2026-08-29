@@ -214,15 +214,15 @@ const locationThemes = [
     palette:{wall:"#e8d8c3",floor:"#b98f68",trim:"#8f6548",accent:"#d9bfa3",shadow:"rgba(70,40,20,0.18)",ui:"rgba(40,24,16,0.72)"},
     decorations:["window","painting","lamp"],
     obstacleTypes:["wardrobe","dresser","armchair","flowerPot"],
-    decorTypes:["rug","mat"],
+    decorTypes:["rug"],
   },
   {
     key:"bathroom", name:"Ванная", icon:"🚿",
     rule:LOCATION_RULES.bathroom,
     palette:{wall:"#d9eef7",floor:"#9fc4d1",trim:"#5f8ea0",accent:"#f7fbfd",shadow:"rgba(30,70,90,0.18)",ui:"rgba(20,55,70,0.72)"},
-    decorations:["mirror","tiles","towel"],
+    decorations:["mirror","towel"],
     obstacleTypes:["sink","toilet","laundry","cabinet"],
-    decorTypes:["bathmat","tiles_decor"],
+    decorTypes:["tiles_decor","bathmat"],
   },
   {
     key:"kitchen", name:"Кухня", icon:"🍳",
@@ -230,13 +230,13 @@ const locationThemes = [
     palette:{wall:"#f4ead2",floor:"#caa56d",trim:"#8d6b3f",accent:"#fff4dc",shadow:"rgba(80,55,20,0.18)",ui:"rgba(65,45,18,0.72)"},
     decorations:["shelves","fridge","clock"],
     obstacleTypes:["table","fridge","stool","counter"],
-    decorTypes:["rug","mat"],
+    decorTypes:["food_spot"],
   },
   {
     key:"street", name:"Двор", icon:"🌳",
     rule:LOCATION_RULES.street,
     palette:{wall:"#b9d8f0",floor:"#7ea35f",trim:"#4f6f3d",accent:"#dff2ff",shadow:"rgba(30,60,20,0.18)",ui:"rgba(28,52,20,0.72)"},
-    decorations:["clouds","fence","sun"],
+    decorations:["clouds","sun"],
     obstacleTypes:["tree","bench","bush","crate"],
     decorTypes:["patch","stone"],
   },
@@ -246,7 +246,7 @@ const locationThemes = [
     palette:{wall:"#efe2c8",floor:"#a97d4f",trim:"#6f4d2d",accent:"#f8f0df",shadow:"rgba(60,35,15,0.2)",ui:"rgba(55,32,14,0.72)"},
     decorations:["fireplace","window","rack"],
     obstacleTypes:["dresser","woodpile","rockingChair","barrel"],
-    decorTypes:["rug","mat"],
+    decorTypes:[],
   },
   // ===== ЗАКРЫТАЯ ЛОКАЦИЯ — появляется только с уровня 9+ =====
   {
@@ -301,12 +301,13 @@ const obstacleCatalog = {
 
 // ===== КАТАЛОГ ДЕКОРА (фоновые элементы, без коллизий) =====
 const decorCatalog = {
-  rug:         {wCells:[4,6], hCells:[4,6], draw:"rug"},
-  mat:         {wCells:[2,4], hCells:[2,2], draw:"mat"},
-  bathmat:     {wCells:[2,2], hCells:[2,2], draw:"bathmat"},
-  tiles_decor: {wCells:[4,4], hCells:[4,4], draw:"tiles_decor"},
-  patch:       {wCells:[2,4], hCells:[2,4], draw:"patch"},
-  stone:       {wCells:[2,2], hCells:[2,2], draw:"stone"},
+  rug:         {wCells:[9,13], hCells:[4,6], draw:"rug"},
+  mat:         {wCells:[3,5], hCells:[2,3], draw:"mat"},
+  bathmat:     {wCells:[4,4], hCells:[2,2], draw:"bathmat"},
+  tiles_decor: {wCells:[8,11], hCells:[6,8], draw:"tiles_decor"},
+  food_spot:   {wCells:[3,4], hCells:[3,4], draw:"food_spot"},
+  patch:       {wCells:[9,12], hCells:[6,8], draw:"patch"},
+  stone:       {wCells:[1,2], hCells:[1,2], draw:"stone"},
   stone_patch: {wCells:[2,4], hCells:[2,4], draw:"stone_patch"},
 };
 

@@ -41,6 +41,7 @@ read_file("README.md")
 | [`js/session-telemetry.js`](js/session-telemetry.js) | ES module: локальные bounded-метрики и replay-сценарий |
 | [`js/game-event-handlers.js`](js/game-event-handlers.js) | HUD/audio/tutorial-реакции на игровые события |
 | [`js/game-bootstrap.js`](js/game-bootstrap.js) | Переходный ESM bootstrap runtime-границ перед classic `game.js` |
+| [`js/game-bootstrap-file.js`](js/game-bootstrap-file.js) | Generated classic fallback для Finder/`file://`; обновлять только через `npm run build:file-bootstrap` |
 | [`js/config.js`](js/config.js) | Только константы: WORLD, DIFF, GRID, BONUS_TYPES, каталоги |
 | [`js/utils.js`](js/utils.js) | Утилиты: RNG, clamp, коллизии, drawCollageSprite, setFont |
 | [`js/melody-data.js`](js/melody-data.js) | Каталоги обычных, pressure- и panic-мелодий локаций |

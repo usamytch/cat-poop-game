@@ -65,6 +65,21 @@ describe('location rule catalog', () => {
       expect(theme.rule.peakTitle.length, theme.key).toBeGreaterThan(0);
     }
   });
+
+  it('shows the mechanic banner only on the first level of each act', () => {
+    levelMessageTimer = 180;
+
+    for (const lvl of [1, 6, 11, 16, 21]) {
+      setLocation(getLevelProgression(lvl).locationTheme.key, lvl);
+      expect(shouldShowLocationRuleBanner(), `level ${lvl}`).toBe(true);
+      expect(getLocationRuleBannerTitle()).toBe(currentLocation.rule.title);
+    }
+
+    for (const lvl of [2, 5, 7, 10, 12, 15, 17, 20, 22, 25]) {
+      setLocation(getLevelProgression(lvl).locationTheme.key, lvl);
+      expect(shouldShowLocationRuleBanner(), `level ${lvl}`).toBe(false);
+    }
+  });
 });
 
 describe('Hall and Bathroom movement rules', () => {

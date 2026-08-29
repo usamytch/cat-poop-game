@@ -15,6 +15,14 @@ let comboTimer = 0;
 // Pre-render один раз, затем drawImage (в 3–5× быстрее).
 const _emojiCache = new Map();
 
+function clearLevelVisualEffects() {
+  overlayParticles.length = 0;
+  comboPopups.length = 0;
+  pawTrails.length = 0;
+  puddleAlpha = 0;
+  _pawSpawnCounter = 0;
+}
+
 function getEmojiCanvas(emoji, size) {
   const key = emoji + '_' + size;
   if (_emojiCache.has(key)) return _emojiCache.get(key);

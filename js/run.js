@@ -327,6 +327,7 @@ function _startPendingLevel() {
   level = pendingNextLevel;
   runActMetrics = _emptyActMetrics(simulationTimeMs);
   _resetTransientRunEffects();
+  clearLevelVisualEffects();
   generateLevel();
   syncLocationMelody();
   owner.activate();
@@ -445,6 +446,7 @@ function completeScoredLevel() {
   }
 
   level = pendingNextLevel;
+  clearLevelVisualEffects();
   generateLevel();
   syncLocationMelody();
   owner.activate();

@@ -17,26 +17,38 @@
   </div>
   <canvas id="gameCanvas"></canvas>
   <!-- Модули загружаются в порядке зависимостей -->
-  <script src="js/config.js?v=12"></script>
+  <script src="js/config.js?v=14"></script>
   <script src="js/utils.js?v=9"></script>
   <script src="js/performance.js?v=4"></script>
   <script src="js/melody-data.js?v=6"></script>
   <script src="js/audio.js?v=8"></script>
   <script src="js/feedback.js?v=2"></script>
-  <script src="js/particles.js?v=4"></script>
+  <script src="js/particles.js?v=5"></script>
   <script src="js/bonuses.js?v=3"></script>
   <script src="js/pathfinding.js?v=2"></script>
-  <script src="js/level.js?v=9"></script>
-  <script src="js/location-rules.js?v=3"></script>
+  <script src="js/level.js?v=19"></script>
+  <script src="js/location-rules.js?v=4"></script>
   <script src="js/tutorial.js?v=3"></script>
   <script src="js/player.js?v=11"></script>
   <script src="js/owner.js?v=13"></script>
   <script src="js/projectiles.js?v=9"></script>
-  <script src="js/run.js?v=5"></script>
-  <script src="js/renderer-bg.js?v=5"></script>
+  <script src="js/run.js?v=6"></script>
+  <script src="js/renderer-bg.js?v=11"></script>
   <script src="js/renderer-hud.js?v=17"></script>
   <script src="js/renderer.js?v=10"></script>
   <script src="js/touch.js?v=9"></script>
-  <script type="module" src="js/game-bootstrap.js?v=4"></script>
+  <script>
+    // Finder opens the page with file://, where browsers block native module
+    // imports. Keep that zero-setup path on a generated classic fallback while
+    // HTTP uses the canonical ESM bootstrap.
+    const bootstrap = document.createElement("script");
+    if (location.protocol === "file:") {
+      bootstrap.src = "js/game-bootstrap-file.js?v=1";
+    } else {
+      bootstrap.type = "module";
+      bootstrap.src = "js/game-bootstrap.js?v=4";
+    }
+    document.body.appendChild(bootstrap);
+  </script>
 </body>
 </html>

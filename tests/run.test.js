@@ -66,12 +66,16 @@ describe('act intermission', () => {
     level = 5;
     completeScoredLevel();
     const chosenKey = currentHabitChoices[1].key;
+    overlayParticles.push({ alpha: 1 });
+    pawTrails.push({ alpha: 1 });
 
     chooseActHabit(1);
 
     expect(gameState).toBe('playing');
     expect(level).toBe(6);
     expect(selectedHabitKeys).toEqual([chosenKey]);
+    expect(overlayParticles).toHaveLength(0);
+    expect(pawTrails).toHaveLength(0);
   });
 
   it('offers the same habits for the same run seed and act', () => {
