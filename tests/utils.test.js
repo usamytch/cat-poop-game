@@ -2,10 +2,21 @@
 // utils.test.js — game-dependent utilities: bounds, rects, escapeObstacles, hitsObstacles
 // ==========================================
 import { describe, it, expect, beforeAll } from 'vitest';
-import { loadGame } from './setup.js';
+import { loadGame, ctxMock } from './setup.js';
 
 beforeAll(() => {
   loadGame();
+});
+
+describe('setFont()', () => {
+  it('repairs the real canvas font after save/restore or direct assignment', () => {
+    setFont('bold 15px Arial');
+    ctxMock.font = '11px monospace';
+
+    setFont('bold 15px Arial');
+
+    expect(ctxMock.font).toBe('bold 15px Arial');
+  });
 });
 
 // ---------------------------------------------------------------------------

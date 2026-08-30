@@ -75,6 +75,9 @@ guard до первого выстрела сохраняется только �
 - рекорд и mute-индикатор не занимают постоянный HUD; клавиша `M` продолжает работать;
 - активные бонусы отображаются стабильными chips и не меняют геометрию панели;
 - panic меняет цвет и обводку шкалы, но не размеры и расположение элементов;
+- шрифты одинаковы во всех локациях: `setFont()` сверяется с реальным
+  `ctx.font`, поэтому `save()/restore()` фоновых и подвальных слоёв не меняет
+  размер первого текста HUD следующего кадра;
 - на touch фон остаётся полноширинным, а контент ограничен safe corridor `x=230…970` между джойстиком и кнопкой выстрела.
 - URL-флаг `?touch=1` принудительно включает существующий touch UI только для browser QA на desktop; игровую физику и production device detection он не меняет.
 
@@ -518,7 +521,7 @@ Normal, pressure, reverse и imminent используют один phase-aware 
 | **Переиспользование Map/Set в A\*** — `.clear()` | [`js/pathfinding.js`](js/pathfinding.js) | Нет аллокаций каждые 30 кадров |
 | **Squared distance** — без `Math.sqrt` где не нужен | [`js/owner.js`](js/owner.js) | Меньше вычислений в горячих путях |
 | **Melody `setTimeout`** — вместо rAF | [`js/audio.js`](js/audio.js) | Освобождает rAF бюджет |
-| **`setFont()` кэш** | [`js/utils.js`](js/utils.js) | Нет лишнего парсинга CSS-шрифта |
+| **`setFont()` проверяет `ctx.font`** | [`js/utils.js`](js/utils.js) | Нет лишнего парсинга CSS-шрифта и рассинхронизации после `save()/restore()` |
 | **`WORLD` константы** — вместо `canvas.width/height` | [`js/renderer-bg.js`](js/renderer-bg.js) | Нет DOM-обращений в горячих путях |
 | **Opt-in browser benchmark** — 5 секунд по клавише `F` | [`js/performance.js`](js/performance.js) | P50/P95/P99 frame pacing и CPU `update()+draw()` без overhead в обычной игре |
 

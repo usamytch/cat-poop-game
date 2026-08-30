@@ -29,6 +29,7 @@ beforeEach(() => {
   currentLevelProgression = getLevelProgression(1);
   globalThis._now = 0;
   ctxMock.fillText.mockClear();
+  ctxMock.fillText.mockImplementation(() => {});
   ctxMock.setLineDash.mockClear();
 });
 
@@ -66,6 +67,25 @@ describe('unified bottom HUD', () => {
       drawUI();
       expect(drawnLabels()).toContain(`${theme.icon} ${theme.name} · 1/5 · Уровень 1/25`);
     }
+  });
+
+  it('restores the exact HUD fonts after another canvas layer changes ctx.font', () => {
+    const fonts = new Map();
+    ctxMock.fillText.mockImplementation(label => {
+      fonts.set(String(label), ctxMock.font);
+    });
+
+    // Reproduces the old cache divergence caused by ctx.save()/restore(): the
+    // helper remembers 15px while the actual canvas returns to a smaller font.
+    setFont('bold 15px Arial');
+    ctxMock.font = '11px monospace';
+    currentLocation = locationThemes.find(theme => theme.key === 'basement');
+    drawUI();
+
+    expect(fonts.get('×3')).toBe('bold 15px Arial');
+    expect(fonts.get('🕸️ Подвал · 1/5 · Уровень 1/25')).toBe('bold 15px Arial');
+    expect(fonts.get('💩 ХОЧЕТСЯ')).toBe('bold 14px Arial');
+    expect(fonts.get('0%')).toBe('bold 14px Arial');
   });
 
   it('renders all active effects as stable chips', () => {

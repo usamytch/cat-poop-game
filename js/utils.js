@@ -182,8 +182,10 @@ function drawCollageSprite(img, cx, cy, size, options, fallback) {
   ctx.restore();
 }
 
-// ===== OPT 12: Кэш ctx.font — не переустанавливать без изменений =====
-let _currentFont = '';
+// ===== OPT 12: Не переустанавливать ctx.font без изменений =====
+// Canvas save()/restore() меняет реальный ctx.font за спиной у логического
+// кэша. Сравнение с самим context сохраняет оптимизацию и не позволяет первому
+// тексту следующего слоя/кадра унаследовать чужой размер шрифта.
 function setFont(f) {
-  if (f !== _currentFont) { ctx.font = f; _currentFont = f; }
+  if (ctx.font !== f) ctx.font = f;
 }
