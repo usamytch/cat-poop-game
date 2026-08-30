@@ -127,7 +127,7 @@ describe('touch.js — карточки сложности на стартово
   });
 
   it('тап по карточке "Обучение" выбирает tutorial на Normal-физике', () => {
-    touchStart(handlers['touchstart'], [makeTouch(280, 291)]);
+    touchStart(handlers['touchstart'], [makeTouch(280, 354)]);
     expect(getGameVar('gameMode')).toBe('tutorial');
     expect(getGameVar('difficulty')).toBe('normal');
     expect(globalThis.startGameCalled_touch).toBe(false);
@@ -135,23 +135,23 @@ describe('touch.js — карточки сложности на стартово
 
   it('тап по карточке "Нормал" (normal, i=1) меняет difficulty на normal', () => {
     setGameVar('gameMode', 'tutorial');
-    // normal: bx=455, by=250, bw=290, bh=82 → центр (600, 291)
-    touchStart(handlers['touchstart'], [makeTouch(600, 291)]);
+    // normal: bx=455, by=307, bw=290, bh=94 → центр (600, 354)
+    touchStart(handlers['touchstart'], [makeTouch(600, 354)]);
     expect(getGameVar('difficulty')).toBe('normal');
     expect(getGameVar('gameMode')).toBe('normal');
     expect(globalThis.startGameCalled_touch).toBe(false);
   });
 
   it('тап по карточке "Хаос" (chaos, i=2) меняет difficulty на chaos — регрессия BTN_ACTION overlap', () => {
-    // chaos: bx=775, by=250, bw=290, bh=82 → центр (920, 291)
-    touchStart(handlers['touchstart'], [makeTouch(920, 291)]);
+    // chaos: bx=775, by=307, bw=290, bh=94 → центр (920, 354)
+    touchStart(handlers['touchstart'], [makeTouch(920, 354)]);
     expect(getGameVar('difficulty')).toBe('chaos');
     expect(getGameVar('gameMode')).toBe('chaos');
     expect(globalThis.startGameCalled_touch).toBe(false);
   });
 
   it('тап по нижнему краю карточки "Хаос" не запускает игру', () => {
-    touchStart(handlers['touchstart'], [makeTouch(920, 331)]);
+    touchStart(handlers['touchstart'], [makeTouch(920, 400)]);
     expect(getGameVar('difficulty')).toBe('chaos');
     expect(globalThis.startGameCalled_touch).toBe(false);
   });
@@ -165,20 +165,11 @@ describe('touch.js — карточки сложности на стартово
     expect(getGameVar('gameMode')).toBe('normal');
   });
 
-  it('закрытый Endless нельзя выбрать тапом', () => {
-    setGameVar('gameMode', 'normal');
-    setGameVar('runMode', 'campaign');
-    runProfile.unlocks.endless = false;
-    touchStart(handlers['touchstart'], [makeTouch(760, 438)]);
-    expect(getGameVar('runMode')).toBe('campaign');
-  });
-
-  it('открытый Endless выбирается отдельной карточкой', () => {
-    setGameVar('gameMode', 'normal');
-    setGameVar('runMode', 'campaign');
-    runProfile.unlocks.endless = true;
+  it('старая зона выбора формата больше не интерактивна', () => {
+    setGameVar('runMode', 'endless');
     touchStart(handlers['touchstart'], [makeTouch(760, 438)]);
     expect(getGameVar('runMode')).toBe('endless');
+    expect(globalThis.startGameCalled_touch).toBe(false);
   });
 });
 
@@ -205,7 +196,7 @@ describe('touch.js — Canvas-кнопки меню и оверлеев', () => 
 
   it('тап по всей видимой кнопке ИГРАТЬ вызывает startGame()', () => {
     setGameVar('gameState', 'start');
-    touchStart(handlers['touchstart'], [makeTouch(470, 544)]);
+    touchStart(handlers['touchstart'], [makeTouch(470, 500)]);
     expect(globalThis.startGameCalled_btn).toBe(true);
   });
 
@@ -268,7 +259,7 @@ describe('touch.js — Canvas-кнопки меню и оверлеев', () => 
 
   it('тап вне кнопки ИГРАТЬ не запускает игру', () => {
     setGameVar('gameState', 'start');
-    touchStart(handlers['touchstart'], [makeTouch(600, 400)]);
+    touchStart(handlers['touchstart'], [makeTouch(600, 450)]);
     expect(globalThis.startGameCalled_btn).toBe(false);
   });
 });

@@ -266,6 +266,7 @@ function exitTutorialToMenu() {
   pausedFromState = null;
   pauseReason = "";
   setGameState(GameState.START, { reason: "tutorialExit" });
+  runMode = "endless";
   gameMode = localStorage.getItem(TUTORIAL_STORAGE_KEY) === "1" ? "normal" : "tutorial";
   difficulty = gameMode === "chaos" ? "chaos" : "normal";
   clearInputState();
@@ -280,6 +281,7 @@ function finishTutorialToMenu() {
   tutorialState.completed = false;
   gameMode = "normal";
   difficulty = "normal";
+  runMode = "endless";
   setGameState(GameState.START, { reason: "tutorialAcknowledged" });
   resetSimulationClock();
 }

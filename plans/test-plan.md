@@ -44,7 +44,7 @@ npx vitest run tests/integration/play-feel-regression.test.js
 | `tests/run.test.js` | победа на уровне 25, Endless, отчёты актов, привычки, профиль v2 и раздельные рекорды |
 | `tests/touch.test.js` | мобильное управление |
 | `tests/tutorial.test.js` | фиксированные этапы обучения, checkpoint, panic и изоляция статистики |
-| `tests/hud.test.js` | единая нижняя панель, label `ХОЧЕТСЯ`, effects chips и отсутствие рекорда/mute |
+| `tests/hud.test.js` | единая нижняя панель и чистый стартовый экран без селектора формата/вертикального focus-flow |
 | `tests/integration/combo-flow.test.js` | полный флоу 3 попаданий |
 | `tests/integration/game-events-flow.test.js` | `hit`, `bonusPicked`, `panicStarted`, `levelCompleted` и их adapters |
 | `tests/integration/session-telemetry-flow.test.js` | production input/events → telemetry export → tick replay |
@@ -65,7 +65,8 @@ npx vitest run tests/integration/play-feel-regression.test.js
   replay принимает только полный валидный сценарий текущей schemaVersion.
 - `getLevelProgression()` делит уровни на 5-уровневые акты, даёт sawtooth-инвариант `L5 > L4`, `L6 < L5`, `L6 > L1`.
 - Обычные локации идут блоками по 5 уровней и повторяются вариантами `II`, `III`, ...
-- В Campaign успешный уровень 25 даёт `win` и не создаёт уровень 26; в разблокированном Endless уровень 25 ведёт к 26-му.
+- Релизное меню запускает только Endless; внутренняя Campaign-ветка всё ещё даёт `win` на уровне 25 для replay/regression, а Endless ведёт к 26-му.
+- `←/→` циклически обходят `tutorial/normal/chaos`, `Enter` сразу запускает выбранный режим, `↑/↓` и старая зона формата ничего не переключают.
 - После актов 1–4 появляется отчёт по пяти показателям и три детерминированных от seed предложения; за забег выбирается максимум четыре двусторонние привычки.
 - Рекорды `campaign/endless × normal/chaos` не смешиваются; профиль `cpg_profile_v2` не содержит постоянных балансных усилений.
 - Daily Seed и Daily-режим отсутствуют: новый забег случаен, `R` повторяет только явно показанный seed завершившегося забега.
@@ -74,6 +75,8 @@ npx vitest run tests/integration/play-feel-regression.test.js
   акта, включая пик, повторной карточки нет.
 - Ковёр, мокрая зона и поляна сохраняют минимальные размеры `9×4`, `8×6` и
   `9×6`, не пересекают препятствия, лоток и спавн; во Дворе всегда одна поляна.
+- Ковёр Зала набирает полный разгон не дольше 20 simulation ticks, достигает
+  как минимум ×1.65 и визуально подтверждает заряд движущимся свечением.
 - Лоток не пересекает fixed fixtures и оставляет снизу/по бокам клетку воздуха;
   бонусы не лежат на fixtures/зонах механик и держат дистанцию не менее 4 клеток.
 - Частицы завершённого уровня очищаются до появления следующей карты.
@@ -111,7 +114,7 @@ npx vitest run tests/integration/play-feel-regression.test.js
 - Любая новая механика бонуса требует unit-теста бонуса, pickup-теста игрока и хотя бы одного интеграционного сценария.
 - Любая правка обучения требует `tests/tutorial.test.js`, релевантные `game/player/owner/touch`-тесты и сценарный smoke-test во встроенном браузере.
 - Любая правка HUD требует `tests/hud.test.js` и browser screenshots обычного, tutorial, panic и touch-состояний.
-- Любая правка формата забега требует `tests/run.test.js`, проверки победы L25, перехода Endless L25→L26, межактового выбора на desktop/touch и итоговых экранов победы/поражения.
+- Любая правка формата забега требует `tests/run.test.js`, проверки внутренней победы Campaign L25, перехода Endless L25→L26, стартового меню desktop/touch и межактового выбора.
 - Для touch screenshot на desktop используется `?touch=1`: проверить старт,
   playing, panic, safe corridor HUD, карточку правила на `1/5` и пик `5/5` без
   повторной карточки в landscape.

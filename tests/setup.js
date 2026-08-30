@@ -169,9 +169,8 @@ export function resetGameState() {
   lives = 3;
   difficulty = 'normal';
   gameMode = 'normal';
-  runMode = 'campaign';
+  runMode = 'endless';
   setTestGameState('start');
-  startMenuFocus = 'mode';
   startMenuHover = '';
   overlayTimer = 0;
   lifeLostTimer = 0;

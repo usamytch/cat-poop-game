@@ -99,6 +99,11 @@ describe('Hall and Bathroom movement rules', () => {
     expect(result.stepY).toBeLessThan(player.speed * 1.25);
   });
 
+  it('Hall rug reaches a clearly noticeable acceleration quickly', () => {
+    expect(LOCATION_RULES.hall.maxSpeedScale).toBeGreaterThanOrEqual(1.65);
+    expect(LOCATION_RULES.hall.chargeTicks).toBeLessThanOrEqual(20);
+  });
+
   it('Bathroom preserves momentum on wet tiles and a dry mat cancels it', () => {
     setLocation('bathroom', 6);
     addDecor('bathroomWet');

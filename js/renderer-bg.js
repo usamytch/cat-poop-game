@@ -129,6 +129,98 @@ function _drawWallEmbedSocketTo(bctx,d,foreground) {
   bctx.moveTo(x+w-4,y+h-13); bctx.lineTo(x+w+3,y+h-18); bctx.stroke();
 }
 
+function _drawHallRugPatternTo(bctx, x, y, w, h) {
+  const longSide = Math.max(w, h);
+  const shortSide = Math.min(w, h);
+  const left = -longSide / 2;
+  const top = -shortSide / 2;
+
+  bctx.save();
+  bctx.translate(x + w / 2, y + h / 2);
+  if (h > w) bctx.rotate(Math.PI / 2);
+  bctx.beginPath();
+  bctx.roundRect(left + 8, top + 8, longSide - 16, shortSide - 16, 10);
+  bctx.clip();
+
+  bctx.globalAlpha = 0.96;
+  bctx.fillStyle = "#74253c";
+  bctx.fillRect(left + 8, top + 8, longSide - 16, shortSide - 16);
+
+  const borderColors = ["#f1c15f", "#253f61", "#df784c"];
+  for (let i = 0; i < borderColors.length; i++) {
+    const inset = 13 + i * 8;
+    bctx.strokeStyle = borderColors[i];
+    bctx.lineWidth = i === 0 ? 5 : 3;
+    bctx.beginPath();
+    bctx.roundRect(left + inset, top + inset, longSide - inset * 2, shortSide - inset * 2, 7);
+    bctx.stroke();
+  }
+
+  function diamond(cx, cy, rx, ry, fill, stroke) {
+    bctx.fillStyle = fill;
+    bctx.strokeStyle = stroke;
+    bctx.lineWidth = 2;
+    bctx.beginPath();
+    bctx.moveTo(cx, cy - ry);
+    bctx.lineTo(cx + rx, cy);
+    bctx.lineTo(cx, cy + ry);
+    bctx.lineTo(cx - rx, cy);
+    bctx.closePath();
+    bctx.fill();
+    bctx.stroke();
+  }
+
+  // Центральный медальон: нарочито чрезмерная симметрия старого настенного ковра.
+  diamond(0, 0, Math.min(74, longSide * 0.19), shortSide * 0.34, "#d86b49", "#f7d77b");
+  diamond(0, 0, Math.min(48, longSide * 0.13), shortSide * 0.24, "#284d63", "#f1c15f");
+  diamond(0, 0, Math.min(25, longSide * 0.07), shortSide * 0.14, "#d9d34a", "#f7e7a8");
+  bctx.fillStyle = "#44213f";
+  bctx.beginPath(); bctx.arc(0, 0, 8, 0, Math.PI * 2); bctx.fill();
+  bctx.fillStyle = "#8ee1c1";
+  bctx.beginPath(); bctx.arc(-2, -2, 3, 0, Math.PI * 2); bctx.fill();
+
+  // Розетки, ромбы и маленькие «рога» зеркально расходятся к краям.
+  for (const side of [-1, 1]) {
+    for (let i = 1; i <= 3; i++) {
+      const cx = side * (longSide * (0.13 + i * 0.095));
+      const cy = (i % 2 ? -1 : 1) * shortSide * 0.08;
+      diamond(cx, cy, 13 + (i % 2) * 4, 18, i === 2 ? "#4aa88d" : "#e59a4f", "#f6d77b");
+      bctx.fillStyle = i === 2 ? "#f4c95d" : "#315675";
+      bctx.beginPath(); bctx.arc(cx, cy, 5, 0, Math.PI * 2); bctx.fill();
+      bctx.strokeStyle = "#f2d581";
+      bctx.lineWidth = 3;
+      bctx.beginPath();
+      bctx.moveTo(cx - side * 5, cy - 19);
+      bctx.lineTo(cx - side * 15, cy - 28);
+      bctx.lineTo(cx - side * 5, cy - 25);
+      bctx.moveTo(cx - side * 5, cy + 19);
+      bctx.lineTo(cx - side * 15, cy + 28);
+      bctx.lineTo(cx - side * 5, cy + 25);
+      bctx.stroke();
+    }
+  }
+
+  // Частая кайма из кривоватых ромбов делает паттерн ковром, а не дорожной разметкой.
+  const edgeY = shortSide / 2 - 19;
+  for (let px = left + 38; px < -38; px += 28) {
+    for (const side of [-1, 1]) {
+      const mirroredX = side < 0 ? px : -px;
+      diamond(mirroredX, -edgeY, 7, 5, "#e7b657", "#7e2940");
+      diamond(mirroredX, edgeY, 7, 5, "#4aa88d", "#7e2940");
+    }
+  }
+
+  bctx.strokeStyle = "rgba(255,232,164,0.72)";
+  bctx.lineWidth = 2;
+  for (let fy = top + 24; fy < -top - 20; fy += 11) {
+    bctx.beginPath();
+    bctx.moveTo(left + 9, fy); bctx.lineTo(left + 22, fy + 4);
+    bctx.moveTo(-left - 9, fy); bctx.lineTo(-left - 22, fy + 4);
+    bctx.stroke();
+  }
+  bctx.restore();
+}
+
 function _drawDecorItemTo(bctx, d) {
   const {x, y, width: w, height: h, drawStyle} = d;
   const p = currentLocation.palette;
@@ -141,16 +233,21 @@ function _drawDecorItemTo(bctx, d) {
   switch (drawStyle) {
     case "rug": {
       const heroRug = d.ruleKind === "hallRug";
-      bctx.fillStyle = heroRug ? "#b95f53" : p.accent;
+      bctx.globalAlpha = heroRug ? 0.88 : bctx.globalAlpha;
+      bctx.fillStyle = heroRug ? "#8b2d43" : p.accent;
       bctx.beginPath(); bctx.roundRect(x + 6, y + 6, w - 12, h - 12, 12); bctx.fill();
       bctx.strokeStyle = heroRug ? "#f0c478" : p.trim; bctx.lineWidth = heroRug ? 6 : 4;
       bctx.beginPath(); bctx.roundRect(x + 10, y + 10, w - 20, h - 20, 8); bctx.stroke();
-      bctx.globalAlpha = heroRug ? 0.22 : 0.16;
-      bctx.fillStyle = heroRug ? "#fff0bd" : p.trim;
-      if (w >= h) {
-        bctx.beginPath(); bctx.roundRect(x + 26, y + h/2 - 18, w - 52, 36, 18); bctx.fill();
+      if (heroRug) {
+        _drawHallRugPatternTo(bctx, x, y, w, h);
       } else {
-        bctx.beginPath(); bctx.roundRect(x + w/2 - 18, y + 26, 36, h - 52, 18); bctx.fill();
+        bctx.globalAlpha = 0.16;
+        bctx.fillStyle = p.trim;
+        if (w >= h) {
+          bctx.beginPath(); bctx.roundRect(x + 26, y + h/2 - 18, w - 52, 36, 18); bctx.fill();
+        } else {
+          bctx.beginPath(); bctx.roundRect(x + w/2 - 18, y + 26, 36, h - 52, 18); bctx.fill();
+        }
       }
       break;
     }
@@ -795,17 +892,52 @@ function drawObstacle(ob) {
 // сама мебель уже запечена в offscreen слое.
 function drawLocationRuleDynamic() {
   if (locationRuleState.key === "hall" && locationRuleState.hallCharge > 0.08) {
-    ctx.save();
-    ctx.globalAlpha = 0.18 + locationRuleState.hallCharge * 0.42;
-    ctx.strokeStyle = "#fff3b0";
-    ctx.lineWidth = 3;
-    for (let i = 0; i < 3; i++) {
-      const back = 14 + i * 11;
+    const charge = locationRuleState.hallCharge;
+    const rug = decorItems.find(d => d.ruleKind === "hallRug");
+    if (rug) {
+      ctx.save();
       ctx.beginPath();
-      ctx.moveTo(player.x + player.size / 2 - locationRuleState.hallDirX * back - locationRuleState.hallDirY * 8,
-                 player.y + player.size / 2 - locationRuleState.hallDirY * back + locationRuleState.hallDirX * 8);
-      ctx.lineTo(player.x + player.size / 2 - locationRuleState.hallDirX * (back + 12) - locationRuleState.hallDirY * 8,
-                 player.y + player.size / 2 - locationRuleState.hallDirY * (back + 12) + locationRuleState.hallDirX * 8);
+      ctx.roundRect(rug.x + 10, rug.y + 10, rug.width - 20, rug.height - 20, 8);
+      ctx.clip();
+      ctx.globalAlpha = 0.10 + charge * 0.34;
+      ctx.strokeStyle = "#fff0a8";
+      ctx.lineWidth = 5 + charge * 3;
+      ctx.shadowColor = "#ffb300";
+      ctx.shadowBlur = 8 + charge * 14;
+      const stride = 58;
+      const phase = (_now * (0.20 + charge * 0.28)) % stride;
+      if (rug.width >= rug.height) {
+        for (let sx = rug.x - rug.height + phase; sx < rug.x + rug.width + rug.height; sx += stride) {
+          ctx.beginPath();
+          ctx.moveTo(sx, rug.y + 14);
+          ctx.lineTo(sx + 34, rug.y + rug.height - 14);
+          ctx.stroke();
+        }
+      } else {
+        for (let sy = rug.y - rug.width + phase; sy < rug.y + rug.height + rug.width; sy += stride) {
+          ctx.beginPath();
+          ctx.moveTo(rug.x + 14, sy);
+          ctx.lineTo(rug.x + rug.width - 14, sy + 34);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
+    ctx.save();
+    ctx.globalAlpha = 0.30 + charge * 0.62;
+    ctx.strokeStyle = "#fff3b0";
+    ctx.lineWidth = 3 + charge * 3;
+    ctx.shadowColor = "#ffb300";
+    ctx.shadowBlur = 6 + charge * 12;
+    for (let i = 0; i < 5; i++) {
+      const back = 14 + i * 12;
+      const side = i % 2 === 0 ? 1 : -1;
+      ctx.beginPath();
+      ctx.moveTo(player.x + player.size / 2 - locationRuleState.hallDirX * back - locationRuleState.hallDirY * side * 9,
+                 player.y + player.size / 2 - locationRuleState.hallDirY * back + locationRuleState.hallDirX * side * 9);
+      ctx.lineTo(player.x + player.size / 2 - locationRuleState.hallDirX * (back + 15) - locationRuleState.hallDirY * side * 9,
+                 player.y + player.size / 2 - locationRuleState.hallDirY * (back + 15) + locationRuleState.hallDirX * side * 9);
       ctx.stroke();
     }
     ctx.restore();

@@ -96,7 +96,9 @@ function _loadRunProfile() {
 }
 
 let runProfile = _loadRunProfile();
-let runMode = "campaign"; // "campaign" | "endless"; tutorial хранится в gameMode
+// Релизное меню запускает scored-забеги сразу в Endless. Campaign остаётся
+// внутренним форматом для воспроизведения старых сценариев и регрессионных тестов.
+let runMode = "endless"; // "campaign" | "endless"; tutorial хранится в gameMode
 
 function getRunRecord(format = runMode, diff = difficulty) {
   const safeFormat = format === "endless" ? "endless" : "campaign";
@@ -351,17 +353,7 @@ function chooseActHabit(index) {
   return true;
 }
 
-function _completeCampaign() {
-  const record = getRunRecord("campaign", difficulty);
-  record.wins++;
-  record.highScore = Math.max(record.highScore, score);
-  record.bestLevel = Math.max(record.bestLevel, RUN.campaignLevels);
-  const elapsed = Math.round(simulationTimeMs);
-  if (record.bestTimeMs === 0 || elapsed < record.bestTimeMs) record.bestTimeMs = elapsed;
-  const rankOrder = { C:1, B:2, A:3, S:4 };
-  const finalRank = currentActReport ? currentActReport.rank : "C";
-  if (!record.bestRank || rankOrder[finalRank] > rankOrder[record.bestRank]) record.bestRank = finalRank;
-
+function _unlockFirstCycleRewards() {
   runProfile.unlocks.endless = true;
   _unlockCosmetic("pawStyles", "spark");
   _unlockCosmetic("hudFrames", "gold");
@@ -377,6 +369,19 @@ function _completeCampaign() {
     unlockAchievement("chaos_win");
   }
   stats.save();
+}
+
+function _completeCampaign() {
+  const record = getRunRecord("campaign", difficulty);
+  record.wins++;
+  record.highScore = Math.max(record.highScore, score);
+  record.bestLevel = Math.max(record.bestLevel, RUN.campaignLevels);
+  const elapsed = Math.round(simulationTimeMs);
+  if (record.bestTimeMs === 0 || elapsed < record.bestTimeMs) record.bestTimeMs = elapsed;
+  const rankOrder = { C:1, B:2, A:3, S:4 };
+  const finalRank = currentActReport ? currentActReport.rank : "C";
+  if (!record.bestRank || rankOrder[finalRank] > rankOrder[record.bestRank]) record.bestRank = finalRank;
+  _unlockFirstCycleRewards();
 }
 
 function getRunFailureTip() {
@@ -438,6 +443,9 @@ function completeScoredLevel() {
   if (actEnded) {
     const actNumber = Math.ceil(completedLevel / ACT.length);
     _finalizeCurrentAct(actNumber);
+    if (runMode === "endless" && completedLevel === RUN.campaignLevels) {
+      _unlockFirstCycleRewards();
+    }
     currentHabitChoices = _habitChoicesForAct(actNumber);
     setGameState(GameState.ACT_COMPLETE, { reason: "actCompleted", level: completedLevel });
     overlayTimer = 0;
@@ -454,7 +462,7 @@ function completeScoredLevel() {
 }
 
 function runProgressLabel() {
-  if (runMode === "endless") return "Уровень " + level + " · Endless";
+  if (runMode === "endless") return "Уровень " + level;
   const completed = gameState === GameState.WIN ? RUN.campaignLevels : Math.max(0, level - 1);
   return "Пройдено " + completed + "/" + RUN.campaignLevels + " · Акт " +
     Math.min(5, Math.floor(completed / ACT.length) + 1) + "/5";

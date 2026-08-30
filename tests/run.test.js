@@ -97,7 +97,6 @@ describe('act intermission', () => {
 
 describe('endless', () => {
   it('continues beyond level 25 instead of entering win', () => {
-    runProfile.unlocks.endless = true;
     runMode = 'endless';
     level = 25;
 
@@ -105,6 +104,19 @@ describe('endless', () => {
 
     expect(gameState).toBe('actComplete');
     expect(pendingNextLevel).toBe(26);
+  });
+
+  it('unlocks first-cycle cosmetics and achievements without ending the run', () => {
+    runMode = 'endless';
+    level = 25;
+
+    completeScoredLevel();
+
+    expect(gameState).toBe('actComplete');
+    expect(runProfile.cosmetics.pawStyles).toContain('spark');
+    expect(runProfile.cosmetics.hudFrames).toContain('gold');
+    expect(runProfile.unlocks.achievements).toContain('campaign_win');
+    expect(getRunRecord('campaign', 'normal').wins).toBe(0);
   });
 });
 

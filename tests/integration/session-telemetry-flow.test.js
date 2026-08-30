@@ -23,7 +23,7 @@ describe("session telemetry runtime flow", () => {
       seed: 24680,
       gameMode: "normal",
       difficulty: "normal",
-      runMode: "campaign",
+      runMode: "endless",
       replay: false,
     });
     expect(data.summary).toMatchObject({ shots: 1, hits: 1, accuracy: 1, levelsCompleted: 1 });

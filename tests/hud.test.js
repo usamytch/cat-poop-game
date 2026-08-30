@@ -44,7 +44,7 @@ describe('unified bottom HUD', () => {
     expect(labels).toContain('×3');
     expect(labels).toContain('🛋️ Зал · 1/5 · Уровень 1/25');
     expect(labels).toContain('СЧЁТ  0');
-    expect(labels).toContain('😼 Нормал · Кампания');
+    expect(labels).toContain('😼 Нормисно');
     expect(labels).toContain('💩 ХОЧЕТСЯ');
     expect(labels).toContain('0%');
   });
@@ -54,6 +54,7 @@ describe('unified bottom HUD', () => {
     const labels = drawnLabels().join(' | ');
 
     expect(labels).not.toContain('Рекорд');
+    expect(labels).not.toContain('Endless');
     expect(labels).not.toContain('🔊');
     expect(labels).not.toContain('🔇');
   });
@@ -139,7 +140,7 @@ describe('run overlays', () => {
     const labels = drawnLabels();
 
     expect(labels).toContain('🎉 ЗАБЕГ ЗАВЕРШЁН!');
-    expect(labels).toContain('🔓 ОТКРЫТ ENDLESS');
+    expect(labels).toContain('🎁 НАГРАДЫ ПЕРВОГО КРУГА ОТКРЫТЫ');
     expect(labels).toContain('Ранги актов: A  ·  S  ·  B  ·  A  ·  S');
     expect(labels).toContain('↻ ПОВТОРИТЬ');
     expect(labels).toContain('⇩ ЭКСПОРТ JSON');
@@ -189,31 +190,42 @@ describe('run overlays', () => {
 describe('start screen', () => {
   it('uses selection borders without blue dashed focus rings', () => {
     setTestGameState('start');
-    startMenuFocus = 'mode';
     drawStartScreen();
 
     expect(ctxMock.setLineDash).not.toHaveBeenCalled();
     expect(drawnLabels()).toContain('←  РЕЖИМ  →');
   });
 
-  it('keeps tutorial selected while showing that Play has keyboard focus', () => {
+  it('keeps tutorial selected with one direct Play action', () => {
     setTestGameState('start');
     gameMode = 'tutorial';
-    startMenuFocus = 'play';
     drawStartScreen();
     const labels = drawnLabels();
 
     expect(labels).toContain('🎓 Обучение');
-    expect(labels).toContain('▶  ИГРАТЬ  ↵');
-    expect(labels).not.toContain('←  РЕЖИМ  →');
+    expect(labels).toContain('▶  ИГРАТЬ');
+    expect(labels).toContain('←  РЕЖИМ  →');
   });
 
-  it('does not show cosmetic selectors on the main screen', () => {
+  it('does not show format, cosmetic or mouse/down-arrow selectors', () => {
     setTestGameState('start');
     drawStartScreen();
     const labels = drawnLabels().join(' | ');
 
+    expect(labels).not.toContain('ФОРМАТ ЗАБЕГА');
+    expect(labels).not.toContain('КАМПАНИЯ');
+    expect(labels).not.toContain('мышь');
+    expect(labels).not.toContain('↑/↓');
     expect(labels).not.toContain('След:');
     expect(labels).not.toContain('Рамка:');
+    expect(labels).not.toContain('ENDLESS');
+    expect(labels).not.toContain('Endless');
+  });
+
+  it('uses the lower half of the screen after removing the format selector', () => {
+    const cardsBottom = START_MENU_LAYOUT.modes[0].y + START_MENU_LAYOUT.modes[0].h;
+    expect(START_MENU_LAYOUT.modes[0].y).toBeGreaterThanOrEqual(300);
+    expect(START_MENU_LAYOUT.play.y - cardsBottom).toBeGreaterThanOrEqual(16);
+    expect(START_MENU_LAYOUT.play.y).toBeGreaterThanOrEqual(450);
   });
 });

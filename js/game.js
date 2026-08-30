@@ -91,12 +91,9 @@ function resumeGame() {
 // получает такую же прямоугольную hit-зону во всех способах ввода.
 const START_MENU_LAYOUT = {
   modes: ["tutorial", "normal", "chaos"].map((key, i) => ({
-    type:"mode", key, x:135+i*320, y:250, w:290, h:82,
+    type:"mode", key, x:135+i*320, y:307, w:290, h:94,
   })),
-  formats: ["campaign", "endless"].map((key, i) => ({
-    type:"format", key, x:295+i*320, y:400, w:290, h:76,
-  })),
-  play: { type:"play", x:460, y:516, w:280, h:56 },
+  play: { type:"play", x:450, y:468, w:300, h:64 },
 };
 
 const SCREEN_UI_LAYOUT = {
@@ -113,46 +110,22 @@ const SCREEN_UI_LAYOUT = {
   menu: { type:"menu", x:770, y:540, w:240, h:54 },
 };
 
-let startMenuFocus = "mode"; // "mode" | "format" | "play"
 let startMenuHover = ""; // id наведённой Canvas-кнопки на любом экране
 
 function _setStartMenuMode(mode) {
   gameMode = mode;
   difficulty = mode === "chaos" ? "chaos" : "normal";
-  if (gameMode === "tutorial" && startMenuFocus === "format") startMenuFocus = "mode";
-}
-
-function _startMenuRows() {
-  return gameMode === "tutorial" ? ["mode", "play"] : ["mode", "format", "play"];
-}
-
-function _moveStartMenuFocus(delta) {
-  const rows = _startMenuRows();
-  const index = Math.max(0, rows.indexOf(startMenuFocus));
-  startMenuFocus = rows[clamp(index + delta, 0, rows.length - 1)];
 }
 
 function _changeStartMenuChoice(delta) {
-  if (startMenuFocus === "mode") {
-    const order = ["tutorial", "normal", "chaos"];
-    const index = Math.max(0, order.indexOf(gameMode));
-    _setStartMenuMode(order[(index + delta + order.length) % order.length]);
-    return;
-  }
-  if (startMenuFocus === "format" && gameMode !== "tutorial") {
-    if (delta < 0) runMode = "campaign";
-    else if (runProfile.unlocks.endless) runMode = "endless";
-  }
+  const order = ["tutorial", "normal", "chaos"];
+  const index = Math.max(0, order.indexOf(gameMode));
+  _setStartMenuMode(order[(index + delta + order.length) % order.length]);
 }
 
-function _activateStartMenuFocus() {
-  if (startMenuFocus === "play") {
-    startGame();
-    return;
-  }
-  const rows = _startMenuRows();
-  const index = rows.indexOf(startMenuFocus);
-  startMenuFocus = rows[Math.min(index + 1, rows.length - 1)];
+function _startSelectedMode() {
+  runMode = "endless";
+  startGame();
 }
 
 function _startMenuTargetId(target) {
@@ -163,10 +136,7 @@ function _startMenuTargetId(target) {
 }
 
 function _isStartMenuTargetEnabled(target) {
-  if (!target) return false;
-  if (target.type === "format" && gameMode === "tutorial") return false;
-  if (target.type === "format" && target.key === "endless" && !runProfile.unlocks.endless) return false;
-  return true;
+  return !!target;
 }
 
 function _canvasPointFromMouse(event) {
@@ -188,7 +158,6 @@ function getScreenUiTargets() {
   if (gameState === GameState.START) {
     return [
       ...START_MENU_LAYOUT.modes,
-      ...START_MENU_LAYOUT.formats,
       START_MENU_LAYOUT.play,
     ];
   }
@@ -227,13 +196,8 @@ function activateScreenUiTarget(target) {
 
   if (target.type === "mode") {
     _setStartMenuMode(target.key);
-    startMenuFocus = "mode";
-  } else if (target.type === "format") {
-    runMode = target.key;
-    startMenuFocus = "format";
   } else if (target.type === "play") {
-    startMenuFocus = "play";
-    startGame();
+    _startSelectedMode();
   } else if (target.type === "habit") {
     chooseActHabit(target.index);
   } else if (target.type === "actContinue") {
@@ -252,6 +216,7 @@ function activateScreenUiTarget(target) {
   } else if (target.type === "exportTelemetry") {
     downloadSessionTelemetry();
   } else if (target.type === "menu") {
+    runMode = "endless";
     setGameState(GameState.START, { reason: "menu" });
   } else {
     return false;
@@ -376,24 +341,16 @@ window.addEventListener("keydown", e => {
     return;
   }
   if (gameState === GameState.START) {
-    if (e.key === "1") { _setStartMenuMode("tutorial"); startMenuFocus = "mode"; }
-    if (e.key === "2") { _setStartMenuMode("normal"); startMenuFocus = "mode"; }
-    if (e.key === "3") { _setStartMenuMode("chaos"); startMenuFocus = "mode"; }
-    if (e.key === "ArrowUp" || e.key === "ArrowDown") {
-      e.preventDefault();
-      _moveStartMenuFocus(e.key === "ArrowDown" ? 1 : -1);
-    }
+    if (e.key === "1") _setStartMenuMode("tutorial");
+    if (e.key === "2") _setStartMenuMode("normal");
+    if (e.key === "3") _setStartMenuMode("chaos");
     if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
       e.preventDefault();
       _changeStartMenuChoice(e.key === "ArrowRight" ? 1 : -1);
     }
-    if ((e.key === "e" || e.key === "E") && gameMode !== "tutorial" && runProfile.unlocks.endless) {
-      runMode = runMode === "campaign" ? "endless" : "campaign";
-      startMenuFocus = "format";
-    }
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
-      _activateStartMenuFocus();
+      _startSelectedMode();
     }
     // QA: Shift+C — сразу открыть финальный CATSTOCK set-piece.
     if (e.key === "C") {
@@ -494,6 +451,7 @@ window.addEventListener("keydown", e => {
       return;
     }
     if (e.key === "Enter" || e.key === " ") {
+      runMode = "endless";
       setGameState(GameState.START, { reason: "terminalEnter" });
     }
   }
@@ -512,7 +470,6 @@ function startGame(seedOverride = null, replayScenario = null) {
     ? seedOverride & 0x7FFFFFFF
     : Date.now() & 0x7FFFFFFF;
   score = 0; level = 1; lives = 3;
-  if (runMode === "endless" && !runProfile.unlocks.endless && !replayScenario) runMode = "campaign";
   difficulty = gameMode === "chaos" ? "chaos" : "normal";
   resetRunProgress();
   player.urge = 0; player.pooping = false; player.poopTimer = 0;

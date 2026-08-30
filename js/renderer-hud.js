@@ -286,7 +286,7 @@ function drawUI() {
       ? (difficulty === "chaos" ? "😈" : "😼")
       : progression.modifier
         ? DIFF[difficulty].label+" · "+progression.modifier.label
-        : DIFF[difficulty].label+" · "+(runMode === "campaign" ? "Кампания" : "Endless");
+        : DIFF[difficulty].label;
   ctx.fillStyle = "rgba(255,255,255,0.68)";
   setFont("bold 13px Arial");
   ctx.textAlign = "right";
@@ -429,67 +429,44 @@ function drawStartScreen() {
   setFont("bold 54px Arial");
   ctx.fillStyle = "#ffd54f";
   ctx.shadowColor = "#ff9800"; ctx.shadowBlur = 30;
-  ctx.fillText("🐱 CAT POOP GAME", WORLD.width/2, 82);
+  ctx.fillText("🐱 CAT POOP GAME", WORLD.width/2, 96);
   ctx.shadowBlur = 0;
 
   setFont("bold 21px Arial"); ctx.fillStyle = "#fff";
-  ctx.fillText("Доведи кота до лотка — пока не поздно!", WORLD.width/2, 120);
+  ctx.fillText("Доведи кота до лотка — пока не поздно!", WORLD.width/2, 142);
 
   if (gameMode !== "tutorial") {
-    const record = getRunRecord(runMode, difficulty);
+    const record = getRunRecord("endless", difficulty);
     setFont("bold 17px Arial"); ctx.fillStyle = "#ffd54f";
-    const formatLabel = runMode === "campaign" ? "КАМПАНИЯ" : "ENDLESS";
-    ctx.fillText("🏆 "+formatLabel+" · "+DIFF[difficulty].label+" · Рекорд "+record.highScore+
-      " · Лучший уровень "+record.bestLevel+(record.wins ? " · Побед "+record.wins : ""), WORLD.width/2, 154);
+    ctx.fillText("🏆 "+DIFF[difficulty].label+" · Рекорд "+record.highScore+
+      " · Лучший уровень "+record.bestLevel, WORLD.width/2, 183);
   }
 
   setFont("14px Arial"); ctx.fillStyle = "#b0bec5";
   ctx.fillText("Поймано: "+stats.totalCaught+"  ·  Аварий: "+stats.totalAccidents+
     "  ·  Выстрелов: "+stats.totalPoops+"  ·  Журнал: "+runProfile.unlocks.locations.length+"/6"+
-    "  ·  Достижения: "+runProfile.unlocks.achievements.length+"/"+ACHIEVEMENTS.length, WORLD.width/2, 184);
+    "  ·  Достижения: "+runProfile.unlocks.achievements.length+"/"+ACHIEVEMENTS.length, WORLD.width/2, 218);
 
-  setFont("bold 19px Arial"); ctx.fillStyle = startMenuFocus === "mode" ? "#ffd54f" : "#fff";
-  ctx.fillText(startMenuFocus === "mode" ? "←  РЕЖИМ  →" : "РЕЖИМ", WORLD.width/2, 224);
+  setFont("bold 19px Arial"); ctx.fillStyle = "#ffd54f";
+  ctx.fillText("←  РЕЖИМ  →", WORLD.width/2, 282);
 
   const diffs = [
     {key:"tutorial", label:"🎓 Обучение", desc:"3 постановочных экрана"},
-    {key:"normal", label:"😼 Нормал", desc:"Хозяин со 2 уровня"},
-    {key:"chaos", label:"😈 Хаос", desc:"Быстрее и агрессивнее"},
+    {key:"normal", label:DIFF.normal.label, desc:"Хозяин со 2 уровня"},
+    {key:"chaos", label:DIFF.chaos.label, desc:"Быстро, жарко, агрессивно"},
   ];
   diffs.forEach((d, i) => {
     const sel = gameMode === d.key;
-    const bx = 135+i*320, by = 250, bw = 290, bh = 82;
+    const card = START_MENU_LAYOUT.modes[i];
+    const bx = card.x, by = card.y, bw = card.w, bh = card.h;
     ctx.fillStyle = sel ? "rgba(255,213,79,0.22)" : "rgba(255,255,255,0.07)";
     ctx.beginPath(); ctx.roundRect(bx,by,bw,bh,16); ctx.fill();
     if (sel) { ctx.strokeStyle="#ffd54f"; ctx.lineWidth=3; ctx.beginPath(); ctx.roundRect(bx,by,bw,bh,16); ctx.stroke(); }
     _drawStartMenuHover(bx, by, bw, bh, "mode:"+d.key);
     setFont("bold 21px Arial"); ctx.fillStyle = sel ? "#ffd54f" : "#fff";
-    ctx.fillText(d.label, bx+bw/2, by+32);
+    ctx.fillText(d.label, bx+bw/2, by+38);
     setFont("14px Arial"); ctx.fillStyle = "#b0bec5";
-    ctx.fillText(d.desc, bx+bw/2, by+59);
-  });
-
-  setFont("bold 19px Arial");
-  ctx.fillStyle = gameMode === "tutorial" ? "rgba(255,255,255,0.35)" : startMenuFocus === "format" ? "#ffd54f" : "#fff";
-  ctx.fillText(startMenuFocus === "format" ? "←  ФОРМАТ ЗАБЕГА  →" : "ФОРМАТ ЗАБЕГА", WORLD.width/2, 374);
-  const formats = [
-    { key:"campaign", label:"🏁 КАМПАНИЯ", desc:"25 уровней · настоящий финал" },
-    { key:"endless", label:"♾️ ENDLESS", desc:"После первой победы" },
-  ];
-  formats.forEach((format, i) => {
-    const locked = format.key === "endless" && !runProfile.unlocks.endless;
-    const selected = gameMode !== "tutorial" && runMode === format.key;
-    const bx = 295+i*320, by = 400, bw = 290, bh = 76;
-    ctx.globalAlpha = gameMode === "tutorial" ? 0.34 : locked ? 0.50 : 1;
-    ctx.fillStyle = selected ? "rgba(255,213,79,0.22)" : "rgba(255,255,255,0.07)";
-    ctx.beginPath(); ctx.roundRect(bx,by,bw,bh,16); ctx.fill();
-    if (selected) { ctx.strokeStyle="#ffd54f"; ctx.lineWidth=3; ctx.beginPath(); ctx.roundRect(bx,by,bw,bh,16); ctx.stroke(); }
-    _drawStartMenuHover(bx, by, bw, bh, "format:"+format.key);
-    setFont("bold 19px Arial"); ctx.fillStyle = selected ? "#ffd54f" : "#fff";
-    ctx.fillText(locked ? "🔒 ENDLESS" : format.label, bx+bw/2, by+29);
-    setFont("13px Arial"); ctx.fillStyle = "#b0bec5";
-    ctx.fillText(format.desc, bx+bw/2, by+54);
-    ctx.globalAlpha = 1;
+    ctx.fillText(d.desc, bx+bw/2, by+69);
   });
 
   // На мобиле кнопку "ИГРАТЬ" и подсказку с клавишами рисует drawTouchControls()
@@ -499,22 +476,17 @@ function drawStartScreen() {
     const play = START_MENU_LAYOUT.play;
     ctx.save(); ctx.translate(play.x+play.w/2, play.y+play.h/2); ctx.scale(sc, sc);
     ctx.fillStyle = "#ffd54f";
-    ctx.beginPath(); ctx.roundRect(-140,-28,280,56,28); ctx.fill();
-    if (startMenuFocus === "play") {
-      ctx.strokeStyle = "rgba(255,255,255,0.92)";
-      ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.roundRect(-136,-24,272,48,24); ctx.stroke();
-    }
+    ctx.beginPath(); ctx.roundRect(-play.w/2,-play.h/2,play.w,play.h,play.h/2); ctx.fill();
     setFont("bold 26px Arial"); ctx.fillStyle = "#1a1a2e";
-    ctx.fillText(startMenuFocus === "play" ? "▶  ИГРАТЬ  ↵" : "▶  ИГРАТЬ", 0, 10);
+    ctx.fillText("▶  ИГРАТЬ", 0, 10);
     ctx.restore();
     _drawStartMenuHover(START_MENU_LAYOUT.play.x,START_MENU_LAYOUT.play.y,
       START_MENU_LAYOUT.play.w,START_MENU_LAYOUT.play.h,"play");
 
     setFont("15px Arial"); ctx.fillStyle = "rgba(255,255,255,0.45)";
-    ctx.fillText("↑/↓ — строка  ·  ←/→ — выбор  ·  Enter — дальше / играть  ·  мышь — выбрать", WORLD.width/2, 625);
+    ctx.fillText("←/→ — режим  ·  Enter — играть", WORLD.width/2, 592);
     setFont("13px Arial"); ctx.fillStyle = "rgba(255,255,255,0.34)";
-    ctx.fillText("1/2/3 — быстрый режим  ·  M — "+(muted ? "🔇 выкл" : "🔊 вкл"), WORLD.width/2, 655);
+    ctx.fillText("1/2/3 — быстрый выбор  ·  M — "+(muted ? "🔇 выкл" : "🔊 вкл"), WORLD.width/2, 628);
   }
 
   ctx.restore();
@@ -630,7 +602,7 @@ function _drawVictoryContent() {
   ctx.strokeStyle = "rgba(255,213,79,0.48)"; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.roundRect(cx-329, 315, 658, 98, 18); ctx.stroke();
   setFont("bold 22px Arial"); ctx.fillStyle = "#ffd54f";
-  ctx.fillText("🔓 ОТКРЫТ ENDLESS", cx, 349);
+  ctx.fillText("🎁 НАГРАДЫ ПЕРВОГО КРУГА ОТКРЫТЫ", cx, 349);
   setFont("16px Arial"); ctx.fillStyle = "#fff";
   ctx.fillText("Новые следы лап и рамка HUD уже выбраны", cx, 382);
 
@@ -755,7 +727,7 @@ function drawOverlay() {
     setFont("bold 26px Arial"); ctx.fillStyle = "#fff";
     ctx.fillText("Теперь правила будут честными, но пощады не будет.", cx, cy-15);
     setFont("20px Arial"); ctx.fillStyle = "#b0bec5";
-    ctx.fillText("Основным режимом выбран 😼 Нормал", cx, cy+25);
+    ctx.fillText("Основным режимом выбран "+DIFF.normal.label, cx, cy+25);
   } else if (gameState === GameState.ACCIDENT) {
     setFont("bold 64px Arial"); ctx.fillStyle = "#ef5350";
     ctx.shadowColor = "#b71c1c"; ctx.shadowBlur = 24;

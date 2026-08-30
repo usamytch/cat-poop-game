@@ -27,6 +27,11 @@ describe('DIFF — difficulty modes', () => {
     expect(DIFF).toHaveProperty('chaos');
   });
 
+  it('uses the release-facing mode labels', () => {
+    expect(DIFF.normal.label).toBe('😼 Нормисно');
+    expect(DIFF.chaos.label).toBe('😈 Пот и безумие');
+  });
+
   const requiredFields = [
     'urgeRate', 'baseSpd', 'spdPerLvl', 'maxSpd', 'firstLvl', 'poopTime',
     'hitUrgeReduce', 'shootUrgeReduce', 'chaseMemory', 'searchDuration',

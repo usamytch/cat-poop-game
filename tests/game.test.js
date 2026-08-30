@@ -14,9 +14,8 @@ function fullReset() {
   lives = 3;
   difficulty = 'normal';
   gameMode = 'normal';
-  runMode = 'campaign';
+  runMode = 'endless';
   setTestGameState('start');
-  startMenuFocus = 'mode';
   startMenuHover = '';
   tutorialState.active = false;
   tutorialState.completed = false;
@@ -102,8 +101,8 @@ describe('stats', () => {
     stats.totalPoops = 15;
     stats.save();
     const stored = JSON.parse(localStorage.getItem(RUN_SAVE_KEY));
-    expect(stored.records.campaign.normal.highScore).toBe(42);
-    expect(stored.records.campaign.normal.bestLevel).toBe(7);
+    expect(stored.records.endless.normal.highScore).toBe(42);
+    expect(stored.records.endless.normal.bestLevel).toBe(7);
     expect(stored.totals).toEqual({ caught: 3, accidents: 2, poops: 15 });
     expect(localStorage.getItem('cpg_hs')).toBeNull();
   });
@@ -465,43 +464,34 @@ describe('keyboard input handling', () => {
     keys['1'] = false;
   });
 
-  it('uses left/right inside a row and up/down between menu rows', () => {
-    runProfile.unlocks.endless = true;
+  it('cycles tutorial/normal/chaos in both directions with left/right', () => {
     gameMode = 'normal';
-    startMenuFocus = 'mode';
 
     keydown('ArrowRight');
     expect(gameMode).toBe('chaos');
     expect(difficulty).toBe('chaos');
 
-    keydown('ArrowDown');
-    expect(startMenuFocus).toBe('format');
     keydown('ArrowRight');
-    expect(runMode).toBe('endless');
+    expect(gameMode).toBe('tutorial');
+    expect(difficulty).toBe('normal');
 
-    keydown('ArrowDown');
-    expect(startMenuFocus).toBe('play');
+    keydown('ArrowLeft');
+    expect(gameMode).toBe('chaos');
+    keydown('ArrowLeft');
+    expect(gameMode).toBe('normal');
   });
 
-  it('Enter confirms the focused row before starting the game', () => {
-    startMenuFocus = 'mode';
-    keydown('Enter');
-    expect(startMenuFocus).toBe('format');
+  it('ignores up/down and starts Endless immediately with Enter', () => {
+    gameMode = 'normal';
+    runMode = 'campaign';
+    keydown('ArrowDown');
+    keydown('ArrowUp');
+    expect(gameMode).toBe('normal');
     expect(gameState).toBe('start');
 
     keydown('Enter');
-    expect(startMenuFocus).toBe('play');
-    keydown('Enter');
     expect(gameState).toBe('playing');
-  });
-
-  it('skips the disabled format row for tutorial', () => {
-    gameMode = 'tutorial';
-    startMenuFocus = 'mode';
-    keydown('ArrowDown');
-    expect(startMenuFocus).toBe('play');
-    keydown('ArrowUp');
-    expect(startMenuFocus).toBe('mode');
+    expect(runMode).toBe('endless');
   });
 
   it('shootCooldown prevents shooting when > 0', () => {
@@ -531,20 +521,21 @@ describe('mouse input on Canvas screens', () => {
     handler({ clientX:x, clientY:y });
   }
 
-  it('selects mode and run format by clicking their cards', () => {
-    runProfile.unlocks.endless = true;
-    click(920, 291);
+  it('selects a mode without exposing a run-format target', () => {
+    click(920, 354);
     expect(gameMode).toBe('chaos');
-    expect(startMenuFocus).toBe('mode');
 
+    runMode = 'campaign';
     click(760, 438);
-    expect(runMode).toBe('endless');
-    expect(startMenuFocus).toBe('format');
+    expect(runMode).toBe('campaign');
+    expect(getScreenUiTargets().some(target => target.type === 'format')).toBe(false);
   });
 
-  it('starts from the visible play button', () => {
-    click(600, 544);
+  it('starts Endless from the visible play button', () => {
+    runMode = 'campaign';
+    click(600, 500);
     expect(gameState).toBe('playing');
+    expect(runMode).toBe('endless');
   });
 
   it('does not expose cosmetic controls in the old menu area', () => {
