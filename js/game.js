@@ -96,10 +96,17 @@ function resumeGame() {
 // Геометрия едина для renderer, мыши и touch. Любая нарисованная кнопка
 // получает такую же прямоугольную hit-зону во всех способах ввода.
 const START_MENU_LAYOUT = {
+  titleY: 96,
+  subtitleY: 144,
+  recordY: 184,
+  statsY: 224,
+  modeLabelY: 272,
   modes: ["tutorial", "normal", "chaos"].map((key, i) => ({
-    type:"mode", key, x:135+i*320, y:307, w:290, h:94,
+    type:"mode", key, x:135+i*320, y:304, w:290, h:96,
   })),
-  play: { type:"play", x:450, y:468, w:300, h:64 },
+  play: { type:"play", x:450, y:440, w:300, h:64 },
+  primaryHintY: 568,
+  secondaryHintY: 608,
 };
 
 const ACT_HABIT_CARD_LAYOUT = { y:270, w:300, h:224, gap:24 };

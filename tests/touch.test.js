@@ -266,7 +266,7 @@ describe('touch.js — Canvas-кнопки меню и оверлеев', () => 
 
   it('тап вне кнопки ИГРАТЬ не запускает игру', () => {
     setGameVar('gameState', 'start');
-    touchStart(handlers['touchstart'], [makeTouch(600, 450)]);
+    touchStart(handlers['touchstart'], [makeTouch(600, 420)]);
     expect(globalThis.startGameCalled_btn).toBe(false);
   });
 });

@@ -37,7 +37,7 @@ describe("Finder/file:// launch", () => {
     expect(context.sessionTelemetry).toBeTruthy();
     expect(appendedScripts).toEqual([
       "js/game-event-handlers.js?v=1",
-      "js/game.js?v=24",
+      "js/game.js?v=25",
     ]);
   });
 

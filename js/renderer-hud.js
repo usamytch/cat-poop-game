@@ -429,26 +429,27 @@ function drawStartScreen() {
   setFont("bold 54px Arial");
   ctx.fillStyle = "#ffd54f";
   ctx.shadowColor = "#ff9800"; ctx.shadowBlur = 30;
-  ctx.fillText("🐱 CAT POOP GAME", WORLD.width/2, 96);
+  ctx.fillText("🐱 CAT POOP GAME", WORLD.width/2, START_MENU_LAYOUT.titleY);
   ctx.shadowBlur = 0;
 
   setFont("bold 21px Arial"); ctx.fillStyle = "#fff";
-  ctx.fillText("Доведи кота до лотка — пока не поздно!", WORLD.width/2, 142);
+  ctx.fillText("Доведи кота до лотка — пока не поздно!", WORLD.width/2, START_MENU_LAYOUT.subtitleY);
 
   if (gameMode !== "tutorial") {
     const record = getRunRecord("endless", difficulty);
     setFont("bold 17px Arial"); ctx.fillStyle = "#ffd54f";
     ctx.fillText("🏆 "+DIFF[difficulty].label+" · Рекорд "+record.highScore+
-      " · Лучший уровень "+record.bestLevel, WORLD.width/2, 183);
+      " · Лучший уровень "+record.bestLevel, WORLD.width/2, START_MENU_LAYOUT.recordY);
   }
 
   setFont("14px Arial"); ctx.fillStyle = "#b0bec5";
   ctx.fillText("Поймано: "+stats.totalCaught+"  ·  Аварий: "+stats.totalAccidents+
     "  ·  Выстрелов: "+stats.totalPoops+"  ·  Журнал: "+runProfile.unlocks.locations.length+"/6"+
-    "  ·  Достижения: "+runProfile.unlocks.achievements.length+"/"+ACHIEVEMENTS.length, WORLD.width/2, 218);
+    "  ·  Достижения: "+runProfile.unlocks.achievements.length+"/"+ACHIEVEMENTS.length,
+    WORLD.width/2, START_MENU_LAYOUT.statsY);
 
   setFont("bold 19px Arial"); ctx.fillStyle = "#ffd54f";
-  ctx.fillText("←  РЕЖИМ  →", WORLD.width/2, 282);
+  ctx.fillText("←  РЕЖИМ  →", WORLD.width/2, START_MENU_LAYOUT.modeLabelY);
 
   const diffs = [
     {key:"tutorial", label:"🎓 Обучение", desc:"3 постановочных экрана"},
@@ -484,9 +485,10 @@ function drawStartScreen() {
       START_MENU_LAYOUT.play.w,START_MENU_LAYOUT.play.h,"play");
 
     setFont("15px Arial"); ctx.fillStyle = "rgba(255,255,255,0.45)";
-    ctx.fillText("←/→ — режим  ·  Enter — играть", WORLD.width/2, 592);
+    ctx.fillText("←/→ — режим  ·  Enter — играть", WORLD.width/2, START_MENU_LAYOUT.primaryHintY);
     setFont("13px Arial"); ctx.fillStyle = "rgba(255,255,255,0.34)";
-    ctx.fillText("1/2/3 — быстрый выбор  ·  M — "+(muted ? "🔇 выкл" : "🔊 вкл"), WORLD.width/2, 628);
+    ctx.fillText("1/2/3 — быстрый выбор  ·  M — "+(muted ? "🔇 выкл" : "🔊 вкл"),
+      WORLD.width/2, START_MENU_LAYOUT.secondaryHintY);
   }
 
   ctx.restore();

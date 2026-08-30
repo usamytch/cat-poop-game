@@ -266,10 +266,28 @@ describe('start screen', () => {
     expect(labels).not.toContain('Endless');
   });
 
-  it('uses the lower half of the screen after removing the format selector', () => {
+  it('uses an 8px vertical rhythm with distinct selection and action groups', () => {
+    const anchors = [
+      START_MENU_LAYOUT.titleY,
+      START_MENU_LAYOUT.subtitleY,
+      START_MENU_LAYOUT.recordY,
+      START_MENU_LAYOUT.statsY,
+      START_MENU_LAYOUT.modeLabelY,
+      START_MENU_LAYOUT.modes[0].y,
+      START_MENU_LAYOUT.modes[0].h,
+      START_MENU_LAYOUT.play.y,
+      START_MENU_LAYOUT.play.h,
+      START_MENU_LAYOUT.primaryHintY,
+      START_MENU_LAYOUT.secondaryHintY,
+    ];
+    for (const value of anchors) expect(value % 8, `vertical anchor ${value}`).toBe(0);
+
     const cardsBottom = START_MENU_LAYOUT.modes[0].y + START_MENU_LAYOUT.modes[0].h;
     expect(START_MENU_LAYOUT.modes[0].y).toBeGreaterThanOrEqual(300);
-    expect(START_MENU_LAYOUT.play.y - cardsBottom).toBeGreaterThanOrEqual(16);
-    expect(START_MENU_LAYOUT.play.y).toBeGreaterThanOrEqual(450);
+    expect(START_MENU_LAYOUT.play.y - cardsBottom).toBe(40);
+    expect(START_MENU_LAYOUT.play.h).toBeGreaterThanOrEqual(44);
+    expect(START_MENU_LAYOUT.primaryHintY -
+      (START_MENU_LAYOUT.play.y + START_MENU_LAYOUT.play.h)).toBeGreaterThanOrEqual(48);
+    expect(START_MENU_LAYOUT.secondaryHintY - START_MENU_LAYOUT.primaryHintY).toBe(40);
   });
 });
