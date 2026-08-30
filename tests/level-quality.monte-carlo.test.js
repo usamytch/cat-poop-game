@@ -47,6 +47,10 @@ describe.skipIf(!enabled)("level generation Monte Carlo", () => {
       interceptLeadSeconds: [],
       reachableCells: [],
       criticalPassageWidthCells: [],
+      openObstacleCount: [],
+      openObstacleCellCount: [],
+      lateOpenObstacleCount: [],
+      lateOpenObstacleCellCount: [],
       generationMs: [],
     };
 
@@ -97,6 +101,15 @@ describe.skipIf(!enabled)("level generation Monte Carlo", () => {
       }
       result.reachableCells.push(report.reachableCells);
       result.criticalPassageWidthCells.push(report.criticalPassageWidthCells);
+      if (report.location !== "basement") {
+        const obstacleCellCount = obstacles.reduce((sum, ob) => sum + ob.wCells * ob.hCells, 0);
+        result.openObstacleCount.push(obstacles.length);
+        result.openObstacleCellCount.push(obstacleCellCount);
+        if (getLevelProgression(level).variantTier > 0) {
+          result.lateOpenObstacleCount.push(obstacles.length);
+          result.lateOpenObstacleCellCount.push(obstacleCellCount);
+        }
+      }
     }
 
     const summary = {
@@ -115,6 +128,10 @@ describe.skipIf(!enabled)("level generation Monte Carlo", () => {
         interceptLeadSeconds: summarize(result.interceptLeadSeconds),
         reachableCells: summarize(result.reachableCells),
         criticalPassageWidthCells: summarize(result.criticalPassageWidthCells),
+        openObstacleCount: summarize(result.openObstacleCount),
+        openObstacleCellCount: summarize(result.openObstacleCellCount),
+        lateOpenObstacleCount: summarize(result.lateOpenObstacleCount),
+        lateOpenObstacleCellCount: summarize(result.lateOpenObstacleCellCount),
         generationMs: summarize(result.generationMs),
       },
     };

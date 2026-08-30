@@ -338,7 +338,10 @@ function getObstacleCount(progress) {
     if (progress.modifier.key === "clutter") count++;
     if (progress.modifier.key === "open") count--;
   }
-  return clamp(count, 4, 13);
+  // Arcade variants gain exactly one compact supporting blocker. Keeping the
+  // old 13-object curve intact and adding the accent after its cap makes late
+  // open rooms busier without returning to walls of equally massive furniture.
+  return clamp(count, 4, 13) + (progress.variantTier > 0 ? 1 : 0);
 }
 
 function getDecorCountRange(progress, locationKey = progress.locationTheme.key) {
@@ -487,8 +490,32 @@ function obstacleSweepCellRect(col, row, wCells, hCells, moving, axis, range) {
   return clampCellRect(makeCellRect(sweepCol, sweepRow, sweepW, sweepH));
 }
 
-function generateObstacle(theme, rng, index, movingAllowed, profile, visualBlockedCells = null) {
-  const type = theme.obstacleTypes[randInt(rng, 0, theme.obstacleTypes.length - 1)];
+function pickObstacleType(theme, rng, compact = false) {
+  if (!compact) {
+    return theme.obstacleTypes[randInt(rng, 0, theme.obstacleTypes.length - 1)];
+  }
+
+  // The extra late-game blocker is a secondary shape, not another wardrobe,
+  // table or tree. Compare maximum footprints so its visual mass stays bounded
+  // for every random size roll (armchair / basket / stool / crate / barrel).
+  let smallestMaxArea = Infinity;
+  const compactTypes = [];
+  for (const type of theme.obstacleTypes) {
+    const meta = obstacleCatalog[type];
+    const maxArea = meta.wCells[1] * meta.hCells[1];
+    if (maxArea < smallestMaxArea) {
+      smallestMaxArea = maxArea;
+      compactTypes.length = 0;
+      compactTypes.push(type);
+    } else if (maxArea === smallestMaxArea) {
+      compactTypes.push(type);
+    }
+  }
+  return compactTypes[randInt(rng, 0, compactTypes.length - 1)];
+}
+
+function generateObstacle(theme, rng, index, movingAllowed, profile, visualBlockedCells = null, compact = false) {
+  const type = pickObstacleType(theme, rng, compact);
   const meta = obstacleCatalog[type];
 
   // Размер в ячейках (случайный в диапазоне)
@@ -1766,12 +1793,21 @@ function _generateLevelCandidate(rng, progression) {
   } else {
     // ===== ОБЫЧНЫЙ УРОВЕНЬ: препятствия =====
     const obstCount = getObstacleCount(progression);
+    const compactAccentIndex = progression.variantTier > 0 ? obstCount - 1 : Infinity;
     const movingAllowed = level >= 5;
     const profile = getLevelProfile(level);
     let att = 0;
     while (obstacles.length < obstCount && att < obstCount * 80) {
       att++;
-      const ob = generateObstacle(currentLocation, rng, obstacles.length, movingAllowed, profile, fixedDecorationCells);
+      const ob = generateObstacle(
+        currentLocation,
+        rng,
+        obstacles.length,
+        movingAllowed,
+        profile,
+        fixedDecorationCells,
+        obstacles.length >= compactAccentIndex
+      );
       if (ob) obstacles.push(ob);
     }
   }

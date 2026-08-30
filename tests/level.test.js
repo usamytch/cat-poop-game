@@ -638,6 +638,35 @@ describe('generateLevel()', () => {
     expect(counts[2], `level 8 avg (${counts[2]}) should be ≥ level 1 avg (${counts[0]})`).toBeGreaterThanOrEqual(counts[0]);
   });
 
+  it('adds one bounded obstacle only after normal locations start repeating', () => {
+    expect(getLevelProgression(25).variantTier).toBe(0);
+    expect(getObstacleCount(getLevelProgression(25))).toBe(11);
+    expect(getLevelProgression(26).variantTier).toBe(1);
+    expect(getObstacleCount(getLevelProgression(26))).toBe(9);
+    expect(getObstacleCount(getLevelProgression(30))).toBe(14);
+    expect(getObstacleCount(getLevelProgression(50))).toBe(14);
+
+    for (let lvl = 1; lvl <= 200; lvl++) {
+      expect(getObstacleCount(getLevelProgression(lvl)), `level ${lvl} obstacle cap`).toBeLessThanOrEqual(14);
+    }
+  });
+
+  it('uses the smallest location footprint for the late supporting obstacle', () => {
+    for (const theme of getNormalLocationThemes()) {
+      const maxAreas = theme.obstacleTypes.map(type => {
+        const meta = obstacleCatalog[type];
+        return meta.wCells[1] * meta.hCells[1];
+      });
+      const expectedMaxArea = Math.min(...maxAreas);
+      const rng = createRng(theme.key.length * 9973);
+      for (let attempt = 0; attempt < 20; attempt++) {
+        const type = pickObstacleType(theme, rng, true);
+        const meta = obstacleCatalog[type];
+        expect(meta.wCells[1] * meta.hCells[1], `${theme.key}: ${type}`).toBe(expectedMaxArea);
+      }
+    }
+  });
+
   // ---------------------------------------------------------------------------
   // getLevelProfile: act-step pressure
   // ---------------------------------------------------------------------------
