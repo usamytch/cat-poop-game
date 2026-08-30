@@ -193,14 +193,14 @@ const owner = {
     this.hitReactTimer = 0;
     this.hitReactStage = 0;
 
-    // Chaos не должен начинаться с неподвижного guard за мебелью. Если хозяин
-    // видит кота — он сразу преследует; иначе проверяет только стартовую точку,
-    // после чего возвращается к обычной памяти/search без всеведения.
-    this._primeChaosAwareness();
+    // В scored-забеге хозяин не ждёт первого выстрела. Если он видит кота —
+    // сразу преследует; иначе проверяет только стартовую точку, не получая
+    // дальнейшую позицию сквозь мебель. Постановочное обучение сохраняет guard.
+    this._primeInitialAwareness();
   },
 
-  _primeChaosAwareness() {
-    if (difficulty !== "chaos") return;
+  _primeInitialAwareness() {
+    if (isTutorialActive()) return;
     if (this._canSeePlayer()) {
       this._rememberPlayer();
       this._setAwarenessState("chase");
@@ -211,11 +211,8 @@ const owner = {
       x: player.x + player.size / 2 - this.width / 2,
       y: player.y + player.size / 2 - this.height / 2,
     };
-    this.heardTarget = target;
     this.lastKnownTarget = { x: target.x, y: target.y };
-    this.ruleSenseIcon = "👂";
-    this.ruleSenseTimer = 60;
-    this._setAwarenessState("heard");
+    this._setAwarenessState("search");
   },
 
   // Запускает режим бегства — хозяин убегает в дальний угол от кота

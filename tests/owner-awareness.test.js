@@ -106,10 +106,10 @@ describe('awareness transitions', () => {
   });
 });
 
-describe('initial Chaos awareness', () => {
-  it('starts chasing immediately when the spawn has clear line of sight', () => {
-    difficulty = 'chaos';
-    level = 1;
+describe('initial scored-run awareness', () => {
+  it('starts chasing immediately in Normal when the spawn has clear line of sight', () => {
+    difficulty = 'normal';
+    level = 2;
     obstacles.length = 0;
 
     owner.activate();
@@ -119,7 +119,22 @@ describe('initial Chaos awareness', () => {
     expect(owner.lastKnownTarget).not.toBeNull();
   });
 
-  it('investigates the cat spawn when furniture blocks initial sight', () => {
+  it('searches the cat spawn in Normal when furniture blocks initial sight', () => {
+    difficulty = 'normal';
+    level = 2;
+    obstacles.push({ id:'wall', x:430, y:10, width:80, height:600 });
+
+    owner.activate();
+
+    expect(owner.active).toBe(true);
+    expect(owner.awarenessState).toBe('search');
+    expect(owner.lastKnownTarget.x).toBeCloseTo(player.x);
+    expect(owner.lastKnownTarget.y).toBeCloseTo(player.y);
+    expect(owner.heardTarget).toBeNull();
+    expect(owner.searchTimer).toBe(DIFF.normal.searchDuration);
+  });
+
+  it('searches the cat spawn in Chaos when furniture blocks initial sight', () => {
     difficulty = 'chaos';
     level = 1;
     obstacles.push({ id:'wall', x:430, y:10, width:80, height:600 });
@@ -127,15 +142,16 @@ describe('initial Chaos awareness', () => {
     owner.activate();
 
     expect(owner.active).toBe(true);
-    expect(owner.awarenessState).toBe('heard');
-    expect(owner.heardTarget.x).toBeCloseTo(player.x);
-    expect(owner.heardTarget.y).toBeCloseTo(player.y);
-    expect(owner.heardTimer).toBe(DIFF.chaos.heardDuration);
+    expect(owner.awarenessState).toBe('search');
+    expect(owner.lastKnownTarget.x).toBeCloseTo(player.x);
+    expect(owner.lastKnownTarget.y).toBeCloseTo(player.y);
+    expect(owner.searchTimer).toBe(DIFF.chaos.searchDuration);
   });
 
-  it('keeps the existing quiet guard start in Normal behind furniture', () => {
+  it('keeps the scripted quiet guard start in Tutorial', () => {
     difficulty = 'normal';
     level = 2;
+    tutorialState.active = true;
     obstacles.push({ id:'wall', x:430, y:10, width:80, height:600 });
 
     owner.activate();

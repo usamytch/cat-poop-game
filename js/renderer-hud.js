@@ -452,7 +452,7 @@ function drawStartScreen() {
 
   const diffs = [
     {key:"tutorial", label:"🎓 Обучение", desc:"3 постановочных экрана"},
-    {key:"normal", label:DIFF.normal.label, desc:"Хозяин со 2 уровня"},
+    {key:"normal", label:DIFF.normal.label, desc:"Плавная вкатка"},
     {key:"chaos", label:DIFF.chaos.label, desc:"Быстро, жарко, агрессивно"},
   ];
   diffs.forEach((d, i) => {
@@ -537,7 +537,10 @@ function _drawActCompleteContent() {
   setFont("bold 23px Arial"); ctx.fillStyle = "#fff";
   ctx.fillText("ВЫБЕРИ ОДНУ КОШАЧЬЮ ПРИВЫЧКУ", cx, 218);
   setFont("14px Arial"); ctx.fillStyle = "rgba(255,255,255,0.58)";
-  ctx.fillText("Она останется до конца текущего забега", cx, 244);
+  ctx.fillText(IS_MOBILE
+    ? "Коснись карточки — привычка останется до конца забега"
+    : "← / → — выбрать  ·  Enter — подтвердить  ·  1 / 2 / 3 — сразу",
+    cx, 244);
 
   const cardW = 300, cardH = 224, cardGap = 24;
   const startX = (WORLD.width - (cardW*3 + cardGap*2))/2;
@@ -545,10 +548,11 @@ function _drawActCompleteContent() {
     const x = startX + i*(cardW+cardGap), y = 270;
     const target = SCREEN_UI_LAYOUT.actHabits[i];
     const hovered = startMenuHover === _startMenuTargetId(target);
-    ctx.fillStyle = "rgba(255,255,255,0.10)";
+    const selected = i === actHabitSelectionIndex;
+    ctx.fillStyle = selected ? "rgba(255,213,79,0.18)" : "rgba(255,255,255,0.10)";
     ctx.beginPath(); ctx.roundRect(x,y,cardW,cardH,18); ctx.fill();
-    ctx.strokeStyle = hovered ? "rgba(255,255,255,0.90)" : "rgba(255,213,79,0.42)";
-    ctx.lineWidth = hovered ? 3 : 2;
+    ctx.strokeStyle = selected ? "#ffd54f" : hovered ? "rgba(255,255,255,0.90)" : "rgba(255,213,79,0.42)";
+    ctx.lineWidth = selected ? 4 : hovered ? 3 : 2;
     ctx.beginPath(); ctx.roundRect(x+1,y+1,cardW-2,cardH-2,18); ctx.stroke();
     setFont("32px Arial"); ctx.fillStyle = "#fff";
     ctx.fillText(habit.icon, x+cardW/2, y+48);
@@ -558,7 +562,7 @@ function _drawActCompleteContent() {
     ctx.fillText("+ "+habit.benefit, x+cardW/2, y+119);
     setFont("15px Arial"); ctx.fillStyle = "#ff9e9e";
     ctx.fillText("− "+habit.cost, x+cardW/2, y+151);
-    ctx.fillStyle = "rgba(255,213,79,0.18)";
+    ctx.fillStyle = selected ? "rgba(255,213,79,0.34)" : "rgba(255,213,79,0.18)";
     ctx.beginPath(); ctx.roundRect(x+68,y+173,cardW-136,36,18); ctx.fill();
     setFont("bold 15px Arial"); ctx.fillStyle = "#ffd54f";
     ctx.fillText(IS_MOBILE ? "ВЫБРАТЬ" : (i+1)+" — ВЫБРАТЬ", x+cardW/2, y+197);

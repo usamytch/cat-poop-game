@@ -37,7 +37,7 @@ describe("Finder/file:// launch", () => {
     expect(context.sessionTelemetry).toBeTruthy();
     expect(appendedScripts).toEqual([
       "js/game-event-handlers.js?v=1",
-      "js/game.js?v=22",
+      "js/game.js?v=23",
     ]);
   });
 
@@ -45,7 +45,7 @@ describe("Finder/file:// launch", () => {
     const index = readFileSync(join(ROOT, "index.html"), "utf8");
     expect(index).toContain('location.protocol === "file:"');
     expect(index).toContain('bootstrap.type = "module"');
-    expect(index).toContain('bootstrap.src = "js/game-bootstrap-file.js?v=2"');
-    expect(index).toContain('bootstrap.src = "js/game-bootstrap.js?v=6"');
+    expect(index).toContain('bootstrap.src = "js/game-bootstrap-file.js?v=3"');
+    expect(index).toContain('bootstrap.src = "js/game-bootstrap.js?v=7"');
   });
 });

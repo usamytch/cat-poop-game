@@ -133,7 +133,7 @@ describe('touch.js — карточки сложности на стартово
     expect(globalThis.startGameCalled_touch).toBe(false);
   });
 
-  it('тап по карточке "Нормал" (normal, i=1) меняет difficulty на normal', () => {
+  it('тап по карточке "Променад до лотка" (normal, i=1) меняет difficulty на normal', () => {
     setGameVar('gameMode', 'tutorial');
     // normal: bx=455, by=307, bw=290, bh=94 → центр (600, 354)
     touchStart(handlers['touchstart'], [makeTouch(600, 354)]);

@@ -494,6 +494,27 @@ describe('keyboard input handling', () => {
     expect(runMode).toBe('endless');
   });
 
+  it('cycles post-act habits with arrows and confirms the highlighted card with Enter', () => {
+    setTestGameState('actComplete');
+    currentHabitChoices = RUN_HABITS.slice(0, 3);
+    pendingNextLevel = 6;
+    actHabitSelectionIndex = 0;
+
+    keydown('ArrowRight');
+    expect(actHabitSelectionIndex).toBe(1);
+    keydown('ArrowDown');
+    expect(actHabitSelectionIndex).toBe(2);
+    keydown('ArrowRight');
+    expect(actHabitSelectionIndex).toBe(0);
+    keydown('ArrowLeft');
+    expect(actHabitSelectionIndex).toBe(2);
+
+    const expectedKey = currentHabitChoices[2].key;
+    keydown('Enter');
+    expect(selectedHabitKeys).toContain(expectedKey);
+    expect(gameState).toBe('playing');
+  });
+
   it('shootCooldown prevents shooting when > 0', () => {
     setTestGameState('playing');
     shootCooldown = 5;
@@ -555,6 +576,17 @@ describe('mouse input on Canvas screens', () => {
 
     expect(selectedHabitKeys).toContain(expectedKey);
     expect(gameState).toBe('playing');
+  });
+
+  it('moves the post-act highlight with the mouse before confirmation', () => {
+    setTestGameState('actComplete');
+    currentHabitChoices = RUN_HABITS.slice(0, 3);
+    actHabitSelectionIndex = 0;
+
+    move(600, 382);
+    expect(actHabitSelectionIndex).toBe(1);
+    move(924, 382);
+    expect(actHabitSelectionIndex).toBe(2);
   });
 
   it('continues from pause and life-loss overlays', () => {

@@ -144,6 +144,7 @@ function _syncLayerGains(gains) {
 }
 
 function _modeForPressureStage(stage) {
+  if (stage >= 3) return "imminent";
   if (stage >= 2) return "panic";
   if (stage === 1) return "pressure";
   return "calm";

@@ -142,81 +142,106 @@ function _drawHallRugPatternTo(bctx, x, y, w, h) {
   bctx.roundRect(left + 8, top + 8, longSide - 16, shortSide - 16, 10);
   bctx.clip();
 
-  bctx.globalAlpha = 0.96;
-  bctx.fillStyle = "#74253c";
+  bctx.globalAlpha = 0.98;
+  bctx.fillStyle = "#c94a32";
   bctx.fillRect(left + 8, top + 8, longSide - 16, shortSide - 16);
 
-  const borderColors = ["#f1c15f", "#253f61", "#df784c"];
+  const borderColors = ["#2d191a", "#e5ac56", "#f3dfad", "#552022"];
   for (let i = 0; i < borderColors.length; i++) {
-    const inset = 13 + i * 8;
+    const inset = 12 + i * 6;
     bctx.strokeStyle = borderColors[i];
-    bctx.lineWidth = i === 0 ? 5 : 3;
+    bctx.lineWidth = i === 0 ? 7 : i === 2 ? 3 : 4;
     bctx.beginPath();
     bctx.roundRect(left + inset, top + inset, longSide - inset * 2, shortSide - inset * 2, 7);
     bctx.stroke();
   }
 
-  function diamond(cx, cy, rx, ry, fill, stroke) {
+  function rosette(cx, cy, rx, ry, points, fill, stroke, rotation, innerScale) {
     bctx.fillStyle = fill;
     bctx.strokeStyle = stroke;
     bctx.lineWidth = 2;
     bctx.beginPath();
-    bctx.moveTo(cx, cy - ry);
-    bctx.lineTo(cx + rx, cy);
-    bctx.lineTo(cx, cy + ry);
-    bctx.lineTo(cx - rx, cy);
+    for (let i = 0; i < points * 2; i++) {
+      const angle = (rotation || 0) + i * Math.PI / points;
+      const radius = i % 2 === 0 ? 1 : (innerScale || 0.66);
+      const px = cx + Math.cos(angle) * rx * radius;
+      const py = cy + Math.sin(angle) * ry * radius;
+      if (i === 0) bctx.moveTo(px, py);
+      else bctx.lineTo(px, py);
+    }
     bctx.closePath();
     bctx.fill();
     bctx.stroke();
   }
 
-  // Центральный медальон: нарочито чрезмерная симметрия старого настенного ковра.
-  diamond(0, 0, Math.min(74, longSide * 0.19), shortSide * 0.34, "#d86b49", "#f7d77b");
-  diamond(0, 0, Math.min(48, longSide * 0.13), shortSide * 0.24, "#284d63", "#f1c15f");
-  diamond(0, 0, Math.min(25, longSide * 0.07), shortSide * 0.14, "#d9d34a", "#f7e7a8");
-  bctx.fillStyle = "#44213f";
-  bctx.beginPath(); bctx.arc(0, 0, 8, 0, Math.PI * 2); bctx.fill();
-  bctx.fillStyle = "#8ee1c1";
-  bctx.beginPath(); bctx.arc(-2, -2, 3, 0, Math.PI * 2); bctx.fill();
-
-  // Розетки, ромбы и маленькие «рога» зеркально расходятся к краям.
-  for (const side of [-1, 1]) {
-    for (let i = 1; i <= 3; i++) {
-      const cx = side * (longSide * (0.13 + i * 0.095));
-      const cy = (i % 2 ? -1 : 1) * shortSide * 0.08;
-      diamond(cx, cy, 13 + (i % 2) * 4, 18, i === 2 ? "#4aa88d" : "#e59a4f", "#f6d77b");
-      bctx.fillStyle = i === 2 ? "#f4c95d" : "#315675";
-      bctx.beginPath(); bctx.arc(cx, cy, 5, 0, Math.PI * 2); bctx.fill();
-      bctx.strokeStyle = "#f2d581";
-      bctx.lineWidth = 3;
+  function flower(cx, cy, scale, petal, center) {
+    bctx.fillStyle = petal;
+    for (let i = 0; i < 6; i++) {
+      const angle = i * Math.PI / 3;
       bctx.beginPath();
-      bctx.moveTo(cx - side * 5, cy - 19);
-      bctx.lineTo(cx - side * 15, cy - 28);
-      bctx.lineTo(cx - side * 5, cy - 25);
-      bctx.moveTo(cx - side * 5, cy + 19);
-      bctx.lineTo(cx - side * 15, cy + 28);
-      bctx.lineTo(cx - side * 5, cy + 25);
-      bctx.stroke();
+      bctx.ellipse(cx + Math.cos(angle) * scale * 0.58,
+        cy + Math.sin(angle) * scale * 0.58,
+        scale * 0.50, scale * 0.28, angle, 0, Math.PI * 2);
+      bctx.fill();
     }
+    bctx.fillStyle = center;
+    bctx.beginPath(); bctx.arc(cx, cy, scale * 0.33, 0, Math.PI * 2); bctx.fill();
   }
 
-  // Частая кайма из кривоватых ромбов делает паттерн ковром, а не дорожной разметкой.
-  const edgeY = shortSide / 2 - 19;
-  for (let px = left + 38; px < -38; px += 28) {
-    for (const side of [-1, 1]) {
-      const mirroredX = side < 0 ? px : -px;
-      diamond(mirroredX, -edgeY, 7, 5, "#e7b657", "#7e2940");
-      diamond(mirroredX, edgeY, 7, 5, "#4aa88d", "#7e2940");
-    }
-  }
-
-  bctx.strokeStyle = "rgba(255,232,164,0.72)";
-  bctx.lineWidth = 2;
-  for (let fy = top + 24; fy < -top - 20; fy += 11) {
+  function sprig(cx, cy, direction, flip) {
+    bctx.strokeStyle = "#4b3e28";
+    bctx.lineWidth = 2;
     bctx.beginPath();
-    bctx.moveTo(left + 9, fy); bctx.lineTo(left + 22, fy + 4);
-    bctx.moveTo(-left - 9, fy); bctx.lineTo(-left - 22, fy + 4);
+    bctx.moveTo(cx, cy);
+    bctx.quadraticCurveTo(cx + direction * 22, cy - flip * 8, cx + direction * 42, cy - flip * 2);
     bctx.stroke();
+    for (let i = 1; i <= 3; i++) {
+      const px = cx + direction * (i * 10 + 3);
+      const py = cy - flip * (i % 2 ? 6 : 1);
+      bctx.fillStyle = i === 2 ? "#ddb05c" : "#37412c";
+      bctx.beginPath();
+      bctx.ellipse(px, py, 6, 3.2, direction * flip * 0.55, 0, Math.PI * 2);
+      bctx.fill();
+    }
+  }
+
+  // A dense floral border frames the field like a classic Soviet-era Persian rug.
+  const edgeY = shortSide / 2 - 20;
+  for (let px = left + 38; px <= -left - 38; px += 24) {
+    const alternating = Math.round((px - left) / 24) % 2 === 0;
+    flower(px, -edgeY, 5.4, alternating ? "#f0d18b" : "#29261e", "#a9382f");
+    flower(px, edgeY, 5.4, alternating ? "#29261e" : "#f0d18b", "#a9382f");
+  }
+
+  // Dark palmettes and a large cream medallion reproduce the reference hierarchy.
+  const medallionY = shortSide * 0.32;
+  rosette(0, 0, Math.min(90, longSide * 0.20), medallionY + 7, 12, "#2b191a", "#e4a34e", Math.PI / 12, 0.72);
+  rosette(0, 0, Math.min(78, longSide * 0.18), medallionY, 12, "#8f2e2a", "#261819", 0, 0.68);
+  rosette(0, 0, Math.min(65, longSide * 0.15), medallionY - 7, 16, "#f1dfb1", "#d08b42", Math.PI / 16, 0.88);
+  rosette(0, 0, Math.min(38, longSide * 0.09), medallionY - 28, 10, "#bc3c2f", "#42201e", 0, 0.74);
+  flower(0, 0, 10, "#e5ad55", "#2d201b");
+
+  for (const side of [-1, 1]) {
+    const sideX = side * Math.min(longSide * 0.27, 132);
+    rosette(sideX, 0, 32, 29, 10, "#2b1a1b", "#d99a48", Math.PI / 10, 0.64);
+    rosette(sideX, 0, 20, 18, 8, "#a9352d", "#f0d49a", 0, 0.72);
+    flower(sideX, 0, 6, "#e8c779", "#2d211c");
+
+    const outerX = side * Math.min(longSide * 0.40, 205);
+    rosette(outerX, 0, 18, 25, 8, "#e4b25d", "#38201e", Math.PI / 8, 0.58);
+    flower(outerX, 0, 5, "#7c302b", "#f0d89e");
+
+    sprig(sideX + side * 25, -22, side, 1);
+    sprig(sideX + side * 25, 22, side, -1);
+  }
+
+  // Four corner bouquets fill the red field without competing with gameplay silhouettes.
+  for (const side of [-1, 1]) {
+    const cornerX = side * (longSide / 2 - 52);
+    sprig(cornerX, -shortSide * 0.26, -side, -1);
+    sprig(cornerX, shortSide * 0.26, -side, 1);
+    flower(cornerX, -shortSide * 0.26, 5.5, "#efd398", "#35231e");
+    flower(cornerX, shortSide * 0.26, 5.5, "#35231e", "#efd398");
   }
   bctx.restore();
 }
@@ -234,9 +259,9 @@ function _drawDecorItemTo(bctx, d) {
     case "rug": {
       const heroRug = d.ruleKind === "hallRug";
       bctx.globalAlpha = heroRug ? 0.88 : bctx.globalAlpha;
-      bctx.fillStyle = heroRug ? "#8b2d43" : p.accent;
+      bctx.fillStyle = heroRug ? "#35191b" : p.accent;
       bctx.beginPath(); bctx.roundRect(x + 6, y + 6, w - 12, h - 12, 12); bctx.fill();
-      bctx.strokeStyle = heroRug ? "#f0c478" : p.trim; bctx.lineWidth = heroRug ? 6 : 4;
+      bctx.strokeStyle = heroRug ? "#dca44f" : p.trim; bctx.lineWidth = heroRug ? 6 : 4;
       bctx.beginPath(); bctx.roundRect(x + 10, y + 10, w - 20, h - 20, 8); bctx.stroke();
       if (heroRug) {
         _drawHallRugPatternTo(bctx, x, y, w, h);

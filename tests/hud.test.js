@@ -44,7 +44,7 @@ describe('unified bottom HUD', () => {
     expect(labels).toContain('×3');
     expect(labels).toContain('🛋️ Зал · 1/5 · Уровень 1/25');
     expect(labels).toContain('СЧЁТ  0');
-    expect(labels).toContain('😼 Нормисно');
+    expect(labels).toContain('😼 Променад до лотка');
     expect(labels).toContain('💩 ХОЧЕТСЯ');
     expect(labels).toContain('0%');
   });
@@ -126,6 +126,7 @@ describe('run overlays', () => {
     expect(labels).toContain('1 — ВЫБРАТЬ');
     expect(labels).toContain('2 — ВЫБРАТЬ');
     expect(labels).toContain('3 — ВЫБРАТЬ');
+    expect(labels).toContain('← / → — выбрать  ·  Enter — подтвердить  ·  1 / 2 / 3 — сразу');
   });
 
   it('renders a finite campaign victory summary', () => {

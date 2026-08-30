@@ -172,6 +172,7 @@ export function resetGameState() {
   runMode = 'endless';
   setTestGameState('start');
   startMenuHover = '';
+  actHabitSelectionIndex = 0;
   overlayTimer = 0;
   lifeLostTimer = 0;
   lifeLostReason = '';

@@ -17,11 +17,11 @@
   </div>
   <canvas id="gameCanvas"></canvas>
   <!-- Модули загружаются в порядке зависимостей -->
-  <script src="js/config.js?v=16"></script>
+  <script src="js/config.js?v=17"></script>
   <script src="js/utils.js?v=9"></script>
   <script src="js/performance.js?v=4"></script>
-  <script src="js/melody-data.js?v=6"></script>
-  <script src="js/audio.js?v=8"></script>
+  <script src="js/melody-data.js?v=7"></script>
+  <script src="js/audio.js?v=9"></script>
   <script src="js/feedback.js?v=2"></script>
   <script src="js/particles.js?v=5"></script>
   <script src="js/bonuses.js?v=3"></script>
@@ -30,11 +30,11 @@
   <script src="js/location-rules.js?v=4"></script>
   <script src="js/tutorial.js?v=4"></script>
   <script src="js/player.js?v=11"></script>
-  <script src="js/owner.js?v=13"></script>
+  <script src="js/owner.js?v=14"></script>
   <script src="js/projectiles.js?v=9"></script>
   <script src="js/run.js?v=8"></script>
-  <script src="js/renderer-bg.js?v=13"></script>
-  <script src="js/renderer-hud.js?v=19"></script>
+  <script src="js/renderer-bg.js?v=14"></script>
+  <script src="js/renderer-hud.js?v=20"></script>
   <script src="js/renderer.js?v=10"></script>
   <script src="js/touch.js?v=9"></script>
   <script>
@@ -43,10 +43,10 @@
     // HTTP uses the canonical ESM bootstrap.
     const bootstrap = document.createElement("script");
     if (location.protocol === "file:") {
-      bootstrap.src = "js/game-bootstrap-file.js?v=2";
+      bootstrap.src = "js/game-bootstrap-file.js?v=3";
     } else {
       bootstrap.type = "module";
-      bootstrap.src = "js/game-bootstrap.js?v=6";
+      bootstrap.src = "js/game-bootstrap.js?v=7";
     }
     document.body.appendChild(bootstrap);
   </script>

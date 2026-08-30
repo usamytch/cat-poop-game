@@ -35,7 +35,13 @@ function getNextSimulationTick() {
 }
 
 function setGameState(nextState, metadata = {}) {
-  return transitionGameState(nextState, { tick: getSimulationTick(), ...metadata });
+  const previousState = gameState;
+  const result = transitionGameState(nextState, { tick: getSimulationTick(), ...metadata });
+  if (nextState === GameState.ACT_COMPLETE && previousState !== GameState.ACT_COMPLETE) {
+    actHabitSelectionIndex = 0;
+    startMenuHover = "";
+  }
+  return result;
 }
 
 function resetSimulationClock(timestamp = null) {
@@ -111,6 +117,7 @@ const SCREEN_UI_LAYOUT = {
 };
 
 let startMenuHover = ""; // id наведённой Canvas-кнопки на любом экране
+let actHabitSelectionIndex = 0;
 
 function _setStartMenuMode(mode) {
   gameMode = mode;
@@ -121,6 +128,15 @@ function _changeStartMenuChoice(delta) {
   const order = ["tutorial", "normal", "chaos"];
   const index = Math.max(0, order.indexOf(gameMode));
   _setStartMenuMode(order[(index + delta + order.length) % order.length]);
+}
+
+function _changeActHabitSelection(delta) {
+  const count = currentHabitChoices.length;
+  if (count === 0) return false;
+  const current = clamp(actHabitSelectionIndex, 0, count - 1);
+  actHabitSelectionIndex = (current + delta + count) % count;
+  startMenuHover = "";
+  return true;
 }
 
 function _startSelectedMode() {
@@ -228,6 +244,10 @@ function activateScreenUiTarget(target) {
 function _updateScreenUiHover(x, y) {
   const target = getScreenUiTargetAt(x, y);
   startMenuHover = isScreenUiTargetEnabled(target) ? _startMenuTargetId(target) : "";
+  if (gameState === GameState.ACT_COMPLETE && target && target.type === "habit" &&
+      currentHabitChoices[target.index]) {
+    actHabitSelectionIndex = target.index;
+  }
   if (canvas.style) canvas.style.cursor = startMenuHover ? "pointer" : "default";
 }
 
@@ -439,10 +459,22 @@ window.addEventListener("keydown", e => {
   } else if (gameState === GameState.TUTORIAL_COMPLETE) {
     if (e.key === "Enter" || e.key === " ") finishTutorialToMenu();
   } else if (gameState === GameState.ACT_COMPLETE) {
-    if (e.key === "1") chooseActHabit(0);
-    if (e.key === "2") chooseActHabit(1);
-    if (e.key === "3") chooseActHabit(2);
-    if ((e.key === "Enter" || e.key === " ") && currentHabitChoices.length === 0) chooseActHabit(0);
+    if (currentHabitChoices.length > 0 &&
+        (e.key === "ArrowLeft" || e.key === "ArrowRight" ||
+         e.key === "ArrowUp" || e.key === "ArrowDown")) {
+      e.preventDefault();
+      const forward = e.key === "ArrowRight" || e.key === "ArrowDown";
+      _changeActHabitSelection(forward ? 1 : -1);
+    } else if (e.key === "1") {
+      chooseActHabit(0);
+    } else if (e.key === "2") {
+      chooseActHabit(1);
+    } else if (e.key === "3") {
+      chooseActHabit(2);
+    } else if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      chooseActHabit(currentHabitChoices.length > 0 ? actHabitSelectionIndex : 0);
+    }
   } else if (gameState === GameState.WIN || gameState === GameState.LOSE ||
              gameState === GameState.CAUGHT || gameState === GameState.ACCIDENT) {
     if (e.key === "r" || e.key === "R") {

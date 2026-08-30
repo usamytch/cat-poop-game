@@ -4,11 +4,12 @@
 //
 // Each note is [frequency, beatOffset, durationInEighths, volume, oscillator].
 // Themes use short, original motifs rather than quoted film/game melodies.
-// Panic mode is generated from the active theme: the whole note timeline is
-// reversed and played 38% faster.
+// Panic mode reverses the active theme at +38%. The final pre-accident tier
+// accelerates it to +72%, clips sustained notes and adds sparse tritone cuts.
 
 const _PRESSURE_SPEED = AUDIO_MIX.pressureSpeed;
 const _PANIC_SPEED = AUDIO_MIX.panicSpeed;
+const _IMMINENT_SPEED = AUDIO_MIX.imminentSpeed;
 
 function _midi(note) {
   return 440 * Math.pow(2, (note - 69) / 12);
@@ -183,6 +184,50 @@ function _makePressureTheme(theme) {
   };
 }
 
+function _makeImminentTheme(theme) {
+  const bpm = theme.bpm * _IMMINENT_SPEED;
+  const eighth = 60 / bpm / 2;
+  const notes = theme.notes.map(function(note) {
+    const clippedDuration = Math.min(note[2], 0.58);
+    const fractured = [
+      note[0],
+      theme.beats - note[1] - note[2],
+      clippedDuration,
+      note[3] * 0.90,
+      note[4],
+    ];
+    if (note[5]) fractured.push(note[5]);
+    return fractured;
+  });
+
+  // A deliberately uneven 1.75-eighth pulse never settles into the source
+  // groove. Pitches come from the room theme, then jump by a tritone/octave so
+  // every location keeps its identity while the last seconds sound unstable.
+  for (let beat = 0.5, index = 0; beat + 0.18 < theme.beats; beat += 1.75, index++) {
+    const source = theme.notes[(index * 7) % theme.notes.length];
+    const pitchScale = index % 3 === 0 ? Math.pow(2, 6 / 12) : 2;
+    notes.push([
+      Math.min(1800, source[0] * pitchScale),
+      beat,
+      0.18,
+      index % 3 === 0 ? 0.032 : 0.024,
+      index % 2 === 0 ? "sawtooth" : "square",
+    ]);
+  }
+
+  notes.sort(function(a, b) { return a[1] - b[1] || a[0] - b[0]; });
+  return {
+    key: theme.key,
+    title: theme.title + " — сейчас случится",
+    description: "предаварийная рубка с тритоновыми всплесками",
+    bpm: bpm,
+    beats: theme.beats,
+    eighth: eighth,
+    duration: theme.beats * eighth,
+    notes: notes,
+  };
+}
+
 const _LOCATION_PRESSURE_MELODIES = {};
 Object.keys(_LOCATION_MELODIES).forEach(function(key) {
   _LOCATION_PRESSURE_MELODIES[key] = _makePressureTheme(_LOCATION_MELODIES[key]);
@@ -193,9 +238,16 @@ Object.keys(_LOCATION_MELODIES).forEach(function(key) {
   _LOCATION_PANIC_MELODIES[key] = _reverseTheme(_LOCATION_MELODIES[key]);
 });
 
+const _LOCATION_IMMINENT_MELODIES = {};
+Object.keys(_LOCATION_MELODIES).forEach(function(key) {
+  _LOCATION_IMMINENT_MELODIES[key] = _makeImminentTheme(_LOCATION_MELODIES[key]);
+});
+
 function getLocationMelody(locationKey, mode) {
-  const catalog = mode === "panic"
-    ? _LOCATION_PANIC_MELODIES
-    : mode === "pressure" ? _LOCATION_PRESSURE_MELODIES : _LOCATION_MELODIES;
+  const catalog = mode === "imminent"
+    ? _LOCATION_IMMINENT_MELODIES
+    : mode === "panic"
+      ? _LOCATION_PANIC_MELODIES
+      : mode === "pressure" ? _LOCATION_PRESSURE_MELODIES : _LOCATION_MELODIES;
   return catalog[locationKey] || catalog.hall;
 }

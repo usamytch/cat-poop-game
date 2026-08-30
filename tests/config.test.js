@@ -28,7 +28,7 @@ describe('DIFF — difficulty modes', () => {
   });
 
   it('uses the release-facing mode labels', () => {
-    expect(DIFF.normal.label).toBe('😼 Нормисно');
+    expect(DIFF.normal.label).toBe('😼 Променад до лотка');
     expect(DIFF.chaos.label).toBe('😈 Пот и безумие');
   });
 

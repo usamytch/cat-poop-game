@@ -34,6 +34,7 @@ describe('melody data constants', () => {
     expect(Object.keys(_LOCATION_MELODIES).sort()).toEqual(locationKeys);
     expect(Object.keys(_LOCATION_PRESSURE_MELODIES).sort()).toEqual(locationKeys);
     expect(Object.keys(_LOCATION_PANIC_MELODIES).sort()).toEqual(locationKeys);
+    expect(Object.keys(_LOCATION_IMMINENT_MELODIES).sort()).toEqual(locationKeys);
   });
 
   it('every location theme has valid notes and loop metadata', () => {
@@ -88,6 +89,18 @@ describe('melody data constants', () => {
     expect(panic.duration).toBeLessThan(calm.duration);
   });
 
+  it('makes the final pre-accident tier faster and more fractured than panic', () => {
+    for (const [key, normal] of Object.entries(_LOCATION_MELODIES)) {
+      const panic = _LOCATION_PANIC_MELODIES[key];
+      const imminent = _LOCATION_IMMINENT_MELODIES[key];
+      expect(imminent.bpm).toBeCloseTo(normal.bpm * _IMMINENT_SPEED);
+      expect(imminent.bpm).toBeGreaterThan(panic.bpm);
+      expect(imminent.duration).toBeLessThan(panic.duration);
+      expect(imminent.notes.length).toBeGreaterThan(panic.notes.length);
+      expect(imminent.notes.some(note => note[2] === 0.18 && note[4] === 'sawtooth')).toBe(true);
+    }
+  });
+
   it('panic notes keep the scheduler tuple contract', () => {
     const notes = getLocationMelody('hall', 'panic').notes;
     expect(notes.length).toBeGreaterThan(0);
@@ -126,6 +139,15 @@ describe('location-aware soundtrack selection', () => {
     expect(_musicChannel.theme.key).toBe('basement');
     expect(_musicChannel.mode).toBe('panic');
     expect(_musicChannel.theme).toBe(_LOCATION_PANIC_MELODIES.basement);
+  });
+
+  it('selects the fractured imminent theme for the final pressure stage', () => {
+    setTestGameState('playing');
+    currentLocation = locationThemes.find(theme => theme.key === 'kitchen');
+    setMusicPressureStage(3);
+    expect(_musicChannel.theme.key).toBe('kitchen');
+    expect(_musicChannel.mode).toBe('imminent');
+    expect(_musicChannel.theme).toBe(_LOCATION_IMMINENT_MELODIES.kitchen);
   });
 
   it('syncLocationMelody switches themes when a new location starts', () => {
@@ -259,6 +281,17 @@ describe('panic melody triggered by player urge threshold', () => {
     player.update(); // третий кадр
     expect(_musicChannel).toBe(channel);
     expect(_musicChannel.startTime).toBe(firstPanicStart);
+  });
+
+  it('fractured imminent music starts above 95%', () => {
+    player.urge = 96;
+    player.update();
+    const channel = _musicChannel;
+    expect(channel.mode).toBe('imminent');
+    expect(channel.theme).toBe(_LOCATION_IMMINENT_MELODIES.hall);
+    expect(urgencyFeedbackStage).toBe(3);
+    player.update();
+    expect(_musicChannel).toBe(channel);
   });
 
   it('normal melody resumes when urge drops below 75% (e.g. after pill)', () => {
