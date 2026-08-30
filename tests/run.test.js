@@ -156,8 +156,75 @@ describe('two-sided habits', () => {
     expect(getRunHitReliefScale()).toBeCloseTo(0.75);
   });
 
-  it('caps choices at four habits in one run', () => {
-    selectedHabitKeys = RUN_HABITS.slice(0, RUN.maxHabits).map(habit => habit.key);
-    expect(_habitChoicesForAct(5)).toEqual([]);
+  it('stacks explicit diminishing tiers when the same habit levels up', () => {
+    selectedHabitKeys = ['swift_paws', 'swift_paws'];
+
+    expect(getHabitLevel('swift_paws')).toBe(2);
+    expect(getRunPlayerSpeedScale(0.2)).toBeCloseTo(1.10 * 1.07);
+    expect(getRunUrgeRateScale()).toBeCloseTo(1.10 * 1.07);
+    expect(getSelectedHabits()).toEqual([
+      expect.objectContaining({ key:'swift_paws', level:2 }),
+    ]);
+  });
+
+  it('raises an already selected habit to the next level', () => {
+    selectedHabitKeys = ['swift_paws'];
+    currentHabitChoices = [RUN_HABITS.find(habit => habit.key === 'swift_paws')];
+    pendingNextLevel = 11;
+    setTestGameState('actComplete');
+
+    expect(chooseActHabit(0)).toBe(true);
+    expect(getHabitLevel('swift_paws')).toBe(2);
+    expect(level).toBe(11);
+  });
+
+  it('keeps every level-V build inside its authored late-game bounds', () => {
+    const selectFive = key => {
+      selectedHabitKeys = Array.from({ length:RUN.maxHabitLevel }, () => key);
+    };
+
+    selectFive('swift_paws');
+    expect(getRunPlayerSpeedScale(0.2)).toBeLessThan(1.30);
+    expect(getRunUrgeRateScale()).toBeLessThan(1.30);
+
+    selectFive('iron_gut');
+    expect(getRunUrgeRateScale()).toBeGreaterThan(0.75);
+    expect(getRunPlayerSpeedScale(0.2)).toBeGreaterThan(0.80);
+
+    selectFive('long_combo');
+    expect(getRunComboWindowTicks()).toBeLessThanOrEqual(350);
+    expect(getRunHitReliefScale()).toBeGreaterThan(0.55);
+
+    selectFive('bonus_nose');
+    expect(getRunBonusDurationScale()).toBeLessThan(1.80);
+    expect(getRunOwnerSpeedScale()).toBeLessThan(1.20);
+
+    selectFive('panic_dash');
+    expect(getRunPlayerSpeedScale(0.8)).toBeLessThan(1.60);
+    expect(getRunPoopTime(120)).toBeLessThan(195);
+
+    selectFive('rapid_fire');
+    expect(getRunShootCooldown(60)).toBeGreaterThanOrEqual(35);
+    expect(getRunHeardDurationScale()).toBeLessThan(1.80);
+  });
+
+  it('keeps offering a late upgrade after the old four-choice ceiling', () => {
+    selectedHabitKeys = [];
+    for (const habit of RUN_HABITS) {
+      const levels = habit.key === 'swift_paws' ? 4 : RUN.maxHabitLevel;
+      for (let tier = 0; tier < levels; tier++) selectedHabitKeys.push(habit.key);
+    }
+
+    expect(selectedHabitKeys.length).toBeGreaterThan(4);
+    expect(_habitChoicesForAct(29).map(habit => habit.key)).toEqual(['swift_paws']);
+  });
+
+  it('finishes the tier tree only after all 30 upgrades', () => {
+    selectedHabitKeys = RUN_HABITS.flatMap(habit =>
+      Array.from({ length:RUN.maxHabitLevel }, () => habit.key)
+    );
+
+    expect(selectedHabitKeys).toHaveLength(30);
+    expect(_habitChoicesForAct(30)).toEqual([]);
   });
 });

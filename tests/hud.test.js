@@ -146,7 +146,30 @@ describe('run overlays', () => {
     expect(labels).toContain('1 — ВЫБРАТЬ');
     expect(labels).toContain('2 — ВЫБРАТЬ');
     expect(labels).toContain('3 — ВЫБРАТЬ');
+    expect(labels).toContain('УРОВЕНЬ I / V');
     expect(labels).toContain('← / → — выбрать  ·  Enter — подтвердить  ·  1 / 2 / 3 — сразу');
+  });
+
+  it('centers the final late-game upgrade and shows its real next tier', () => {
+    setTestGameState('actComplete');
+    currentActReport = {
+      actNumber: 29, seconds: 142, avgUrge: 38, accuracy: 75,
+      hits: 6, shots: 8, livesLost: 1, riskyBonuses: 2, rank: 'A',
+    };
+    selectedHabitKeys = RUN_HABITS.flatMap(habit => {
+      const levels = habit.key === 'swift_paws' ? 4 : RUN.maxHabitLevel;
+      return Array.from({ length:levels }, () => habit.key);
+    });
+    currentHabitChoices = _habitChoicesForAct(29);
+
+    drawOverlay();
+    const labels = drawnLabels();
+    const targets = getActHabitCardTargets(currentHabitChoices.length);
+
+    expect(currentHabitChoices.map(habit => habit.key)).toEqual(['swift_paws']);
+    expect(labels).toContain('УРОВЕНЬ V / V');
+    expect(labels).not.toContain('Все четыре привычки уже выбраны');
+    expect(targets[0].x + targets[0].w / 2).toBe(WORLD.width / 2);
   });
 
   it('renders a finite campaign victory summary', () => {

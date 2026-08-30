@@ -100,44 +100,75 @@ const ACT = {
 // использует ту же актовую прогрессию, но продолжает варианты II, III, ...
 const RUN = {
   campaignLevels: 25,
-  maxHabits: 4,
+  maxHabitLevel: 5,
   riskyBonusDetour: 2,
   gradeThresholds: { S:85, A:70, B:55 },
 };
 
 // Межактовые привычки намеренно двусторонние: это смена стиля текущего
-// забега, а не постоянная мета-прокачка. Числа применяются через helpers в
-// run.js, чтобы игровые модули не знали о структуре каталога.
+// забега, а не постоянная мета-прокачка. У каждого навыка пять явно
+// сбалансированных уровней: первый задаёт билд, следующие дают убывающую
+// отдачу и цену. Числа применяются через helpers в run.js.
 const RUN_HABITS = [
   {
     key:"swift_paws", icon:"⚡", title:"ЛИХИЕ ЛАПЫ",
-    benefit:"Скорость кота +10%", cost:"Срочность растёт +10%",
-    effects:{ playerSpeedScale:1.10, urgeRateScale:1.10 },
+    levels:[
+      { benefit:"Скорость кота +10%", cost:"Срочность растёт +10%", effects:{ playerSpeedScale:1.10, urgeRateScale:1.10 } },
+      { benefit:"Скорость кота ещё +7%", cost:"Срочность ещё +7%", effects:{ playerSpeedScale:1.07, urgeRateScale:1.07 } },
+      { benefit:"Скорость кота ещё +5%", cost:"Срочность ещё +5%", effects:{ playerSpeedScale:1.05, urgeRateScale:1.05 } },
+      { benefit:"Скорость кота ещё +3%", cost:"Срочность ещё +3%", effects:{ playerSpeedScale:1.03, urgeRateScale:1.03 } },
+      { benefit:"Скорость кота ещё +2%", cost:"Срочность ещё +2%", effects:{ playerSpeedScale:1.02, urgeRateScale:1.02 } },
+    ],
   },
   {
     key:"iron_gut", icon:"🛡️", title:"ЖЕЛЕЗНЫЙ ЖИВОТ",
-    benefit:"Срочность растёт −10%", cost:"Скорость кота −8%",
-    effects:{ urgeRateScale:0.90, playerSpeedScale:0.92 },
+    levels:[
+      { benefit:"Срочность растёт −10%", cost:"Скорость кота −8%", effects:{ urgeRateScale:0.90, playerSpeedScale:0.92 } },
+      { benefit:"Срочность ещё −7%", cost:"Скорость ещё −5%", effects:{ urgeRateScale:0.93, playerSpeedScale:0.95 } },
+      { benefit:"Срочность ещё −5%", cost:"Скорость ещё −3%", effects:{ urgeRateScale:0.95, playerSpeedScale:0.97 } },
+      { benefit:"Срочность ещё −3%", cost:"Скорость ещё −2%", effects:{ urgeRateScale:0.97, playerSpeedScale:0.98 } },
+      { benefit:"Срочность ещё −2%", cost:"Скорость ещё −1%", effects:{ urgeRateScale:0.98, playerSpeedScale:0.99 } },
+    ],
   },
   {
     key:"long_combo", icon:"🎯", title:"ДЛИННАЯ СЕРИЯ",
-    benefit:"Окно COMBO +1 сек", cost:"Облегчение от попадания −25%",
-    effects:{ comboWindowTicks:60, hitReliefScale:0.75 },
+    levels:[
+      { benefit:"Окно COMBO +1 сек", cost:"Облегчение от попадания −25%", effects:{ comboWindowTicks:60, hitReliefScale:0.75 } },
+      { benefit:"Окно COMBO ещё +0.75 сек", cost:"Облегчение ещё −12%", effects:{ comboWindowTicks:45, hitReliefScale:0.88 } },
+      { benefit:"Окно COMBO ещё +0.5 сек", cost:"Облегчение ещё −8%", effects:{ comboWindowTicks:30, hitReliefScale:0.92 } },
+      { benefit:"Окно COMBO ещё +0.33 сек", cost:"Облегчение ещё −5%", effects:{ comboWindowTicks:20, hitReliefScale:0.95 } },
+      { benefit:"Окно COMBO ещё +0.25 сек", cost:"Облегчение ещё −3%", effects:{ comboWindowTicks:15, hitReliefScale:0.97 } },
+    ],
   },
   {
     key:"bonus_nose", icon:"🐟", title:"НЮХ НА ПРИПАСЫ",
-    benefit:"Временные бонусы +25%", cost:"Хозяин быстрее на 6%",
-    effects:{ bonusDurationScale:1.25, ownerSpeedScale:1.06 },
+    levels:[
+      { benefit:"Временные бонусы +25%", cost:"Хозяин быстрее на 6%", effects:{ bonusDurationScale:1.25, ownerSpeedScale:1.06 } },
+      { benefit:"Бонусы ещё +15%", cost:"Хозяин ещё быстрее на 4%", effects:{ bonusDurationScale:1.15, ownerSpeedScale:1.04 } },
+      { benefit:"Бонусы ещё +10%", cost:"Хозяин ещё быстрее на 3%", effects:{ bonusDurationScale:1.10, ownerSpeedScale:1.03 } },
+      { benefit:"Бонусы ещё +7%", cost:"Хозяин ещё быстрее на 2%", effects:{ bonusDurationScale:1.07, ownerSpeedScale:1.02 } },
+      { benefit:"Бонусы ещё +5%", cost:"Хозяин ещё быстрее на 1%", effects:{ bonusDurationScale:1.05, ownerSpeedScale:1.01 } },
+    ],
   },
   {
     key:"panic_dash", icon:"😱", title:"ПАНИЧЕСКИЙ РЫВОК",
-    benefit:"В панике скорость +18%", cost:"На лотке стоять +0.5 сек",
-    effects:{ panicSpeedScale:1.18, poopTimeTicks:30 },
+    levels:[
+      { benefit:"В панике скорость +18%", cost:"На лотке стоять +0.5 сек", effects:{ panicSpeedScale:1.18, poopTimeTicks:30 } },
+      { benefit:"Панический бег ещё +12%", cost:"На лотке ещё +0.3 сек", effects:{ panicSpeedScale:1.12, poopTimeTicks:18 } },
+      { benefit:"Панический бег ещё +8%", cost:"На лотке ещё +0.2 сек", effects:{ panicSpeedScale:1.08, poopTimeTicks:12 } },
+      { benefit:"Панический бег ещё +5%", cost:"На лотке ещё +0.13 сек", effects:{ panicSpeedScale:1.05, poopTimeTicks:8 } },
+      { benefit:"Панический бег ещё +3%", cost:"На лотке ещё +0.08 сек", effects:{ panicSpeedScale:1.03, poopTimeTicks:5 } },
+    ],
   },
   {
     key:"rapid_fire", icon:"💨", title:"ЧАСТЫЙ ОГОНЬ",
-    benefit:"Перезарядка быстрее на 20%", cost:"Хозяин помнит шум +25%",
-    effects:{ shootCooldownScale:0.80, heardDurationScale:1.25 },
+    levels:[
+      { benefit:"Перезарядка быстрее на 20%", cost:"Хозяин помнит шум +25%", effects:{ shootCooldownScale:0.80, heardDurationScale:1.25 } },
+      { benefit:"Перезарядка ещё −12%", cost:"Память шума ещё +15%", effects:{ shootCooldownScale:0.88, heardDurationScale:1.15 } },
+      { benefit:"Перезарядка ещё −8%", cost:"Память шума ещё +10%", effects:{ shootCooldownScale:0.92, heardDurationScale:1.10 } },
+      { benefit:"Перезарядка ещё −5%", cost:"Память шума ещё +7%", effects:{ shootCooldownScale:0.95, heardDurationScale:1.07 } },
+      { benefit:"Перезарядка ещё −3%", cost:"Память шума ещё +5%", effects:{ shootCooldownScale:0.97, heardDurationScale:1.05 } },
+    ],
   },
 ];
 

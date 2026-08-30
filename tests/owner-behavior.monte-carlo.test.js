@@ -66,6 +66,7 @@ describe.skipIf(!enabled)("owner behavior Monte Carlo", () => {
       scenarios: {},
       failures: {},
       failureSamples: [],
+      habitLevels: {},
       maxDistancePixels: [],
     };
     const originalCanSeePlayer = owner._canSeePlayer;
@@ -90,6 +91,12 @@ describe.skipIf(!enabled)("owner behavior Monte Carlo", () => {
         cheatDfs = activeScenario === "dfs-patrol";
         yarnFreezeTimer = 0;
         catnipTimer = 0;
+        const habitLevel = scenarioIndex % (RUN.maxHabitLevel + 1);
+        selectedHabitKeys = [];
+        for (let tier = 0; tier < habitLevel; tier++) {
+          selectedHabitKeys.push("bonus_nose", "rapid_fire");
+        }
+        result.habitLevels[habitLevel] = (result.habitLevels[habitLevel] || 0) + 1;
         setTestGameState("playing");
 
         generateLevel();
@@ -167,6 +174,7 @@ describe.skipIf(!enabled)("owner behavior Monte Carlo", () => {
       cases: result.cases,
       framesPerCase: result.framesPerCase,
       scenarios: result.scenarios,
+      habitLevels: result.habitLevels,
       failures: result.failures,
       failureSamples: result.failureSamples,
       distributions: {

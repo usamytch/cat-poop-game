@@ -589,6 +589,18 @@ describe('mouse input on Canvas screens', () => {
     expect(actHabitSelectionIndex).toBe(2);
   });
 
+  it('keeps a lone late-game habit card and its hit target centered together', () => {
+    setTestGameState('actComplete');
+    currentHabitChoices = [RUN_HABITS[0]];
+    pendingNextLevel = 146;
+    const [target] = getScreenUiTargets();
+
+    expect(target.x + target.w / 2).toBe(WORLD.width / 2);
+    click(WORLD.width / 2, target.y + target.h / 2);
+    expect(selectedHabitKeys).toContain('swift_paws');
+    expect(gameState).toBe('playing');
+  });
+
   it('continues from pause and life-loss overlays', () => {
     setTestGameState('playing');
     pauseGame('manual');

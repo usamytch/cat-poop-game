@@ -188,25 +188,55 @@ function resetRunProgress() {
   pendingNextLevel = 1;
 }
 
+const HABIT_LEVEL_LABELS = ["—", "I", "II", "III", "IV", "V"];
+
+function getHabitLevel(key) {
+  return selectedHabitKeys.reduce((total, selectedKey) =>
+    total + (selectedKey === key ? 1 : 0), 0);
+}
+
+function getHabitLevelLabel(habitLevel) {
+  return HABIT_LEVEL_LABELS[habitLevel] || String(habitLevel);
+}
+
+function getHabitTier(habit, habitLevel) {
+  if (!habit || !Array.isArray(habit.levels)) return null;
+  return habit.levels[habitLevel - 1] || null;
+}
+
 function getSelectedHabits() {
-  return selectedHabitKeys
-    .map(key => RUN_HABITS.find(habit => habit.key === key))
-    .filter(Boolean);
+  return RUN_HABITS.map(habit => ({ ...habit, level:getHabitLevel(habit.key) }))
+    .filter(habit => habit.level > 0);
+}
+
+function getHabitProgressSummary() {
+  return getSelectedHabits()
+    .map(habit => habit.icon+getHabitLevelLabel(habit.level))
+    .join("  ·  ");
+}
+
+function _forEachSelectedHabitTier(callback) {
+  for (const habit of RUN_HABITS) {
+    const levelCount = Math.min(getHabitLevel(habit.key), habit.levels.length);
+    for (let tierIndex = 0; tierIndex < levelCount; tierIndex++) {
+      callback(habit.levels[tierIndex], habit, tierIndex + 1);
+    }
+  }
 }
 
 function getRunEffectScale(field) {
   let scale = 1;
-  for (const habit of getSelectedHabits()) {
-    if (Number.isFinite(habit.effects[field])) scale *= habit.effects[field];
-  }
+  _forEachSelectedHabitTier(tier => {
+    if (Number.isFinite(tier.effects[field])) scale *= tier.effects[field];
+  });
   return scale;
 }
 
 function getRunEffectTicks(field) {
   let ticks = 0;
-  for (const habit of getSelectedHabits()) {
-    if (Number.isFinite(habit.effects[field])) ticks += habit.effects[field];
-  }
+  _forEachSelectedHabitTier(tier => {
+    if (Number.isFinite(tier.effects[field])) ticks += tier.effects[field];
+  });
   return ticks;
 }
 
@@ -297,8 +327,9 @@ function _buildActReport(actNumber) {
 }
 
 function _habitChoicesForAct(actNumber) {
-  if (selectedHabitKeys.length >= RUN.maxHabits) return [];
-  const available = RUN_HABITS.filter(habit => !selectedHabitKeys.includes(habit.key));
+  const available = RUN_HABITS.filter(habit =>
+    getHabitLevel(habit.key) < Math.min(RUN.maxHabitLevel, habit.levels.length)
+  );
   const rng = createRng((globalSeed ^ Math.imul(actNumber, 0x45D9F3B)) & 0x7FFFFFFF);
   for (let i = available.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
@@ -347,6 +378,8 @@ function chooseActHabit(index) {
   }
   const habit = currentHabitChoices[index];
   if (!habit) return false;
+  const nextLevel = getHabitLevel(habit.key) + 1;
+  if (!getHabitTier(habit, nextLevel) || nextLevel > RUN.maxHabitLevel) return false;
   sessionTelemetry.recordAction("habit", getSimulationTick(), { index });
   selectedHabitKeys.push(habit.key);
   _startPendingLevel();

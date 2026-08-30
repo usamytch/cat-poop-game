@@ -102,11 +102,26 @@ const START_MENU_LAYOUT = {
   play: { type:"play", x:450, y:468, w:300, h:64 },
 };
 
+const ACT_HABIT_CARD_LAYOUT = { y:270, w:300, h:224, gap:24 };
+
+function getActHabitCardTargets(count = 3) {
+  const safeCount = clamp(Math.floor(count), 0, 3);
+  const totalWidth = safeCount * ACT_HABIT_CARD_LAYOUT.w +
+    Math.max(0, safeCount - 1) * ACT_HABIT_CARD_LAYOUT.gap;
+  const startX = (WORLD.width - totalWidth) / 2;
+  return Array.from({ length:safeCount }, (_, index) => ({
+    type:"habit",
+    index,
+    x:startX + index * (ACT_HABIT_CARD_LAYOUT.w + ACT_HABIT_CARD_LAYOUT.gap),
+    y:ACT_HABIT_CARD_LAYOUT.y,
+    w:ACT_HABIT_CARD_LAYOUT.w,
+    h:ACT_HABIT_CARD_LAYOUT.h,
+  }));
+}
+
 const SCREEN_UI_LAYOUT = {
   actContinue: { type:"actContinue", x:410, y:350, w:380, h:64 },
-  actHabits: [0, 1, 2].map(i => ({
-    type:"habit", index:i, x:126+i*324, y:270, w:300, h:224,
-  })),
+  actHabits: getActHabitCardTargets(3),
   pauseResume: { type:"resume", x:430, y:480, w:340, h:60 },
   pauseExitTutorial: { type:"exitTutorial", x:470, y:556, w:260, h:56 },
   lifeLostContinue: { type:"respawn", x:430, y:478, w:340, h:60 },
@@ -180,7 +195,7 @@ function getScreenUiTargets() {
   if (gameState === GameState.ACT_COMPLETE) {
     return currentHabitChoices.length === 0
       ? [SCREEN_UI_LAYOUT.actContinue]
-      : SCREEN_UI_LAYOUT.actHabits.slice(0, currentHabitChoices.length);
+      : getActHabitCardTargets(currentHabitChoices.length);
   }
   if (gameState === GameState.PAUSED) {
     return isTutorialActive()

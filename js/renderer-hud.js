@@ -527,9 +527,9 @@ function _drawActCompleteContent() {
 
   if (currentHabitChoices.length === 0) {
     setFont("bold 28px Arial"); ctx.fillStyle = "#fff";
-    ctx.fillText("Все четыре привычки уже выбраны", cx, 260);
+    ctx.fillText("Все привычки достигли V уровня", cx, 260);
     setFont("20px Arial"); ctx.fillStyle = "#b0bec5";
-    ctx.fillText("Дальше решает только мастерство", cx, 304);
+    ctx.fillText("Характер собран — дальше решает мастерство", cx, 304);
     _drawScreenButton(SCREEN_UI_LAYOUT.actContinue, "▶ ПРОДОЛЖИТЬ");
     return;
   }
@@ -542,13 +542,14 @@ function _drawActCompleteContent() {
     : "← / → — выбрать  ·  Enter — подтвердить  ·  1 / 2 / 3 — сразу",
     cx, 244);
 
-  const cardW = 300, cardH = 224, cardGap = 24;
-  const startX = (WORLD.width - (cardW*3 + cardGap*2))/2;
+  const habitTargets = getActHabitCardTargets(currentHabitChoices.length);
   currentHabitChoices.forEach((habit, i) => {
-    const x = startX + i*(cardW+cardGap), y = 270;
-    const target = SCREEN_UI_LAYOUT.actHabits[i];
+    const target = habitTargets[i];
+    const { x, y, w:cardW, h:cardH } = target;
     const hovered = startMenuHover === _startMenuTargetId(target);
     const selected = i === actHabitSelectionIndex;
+    const nextLevel = getHabitLevel(habit.key) + 1;
+    const tier = getHabitTier(habit, nextLevel);
     ctx.fillStyle = selected ? "rgba(255,213,79,0.18)" : "rgba(255,255,255,0.10)";
     ctx.beginPath(); ctx.roundRect(x,y,cardW,cardH,18); ctx.fill();
     ctx.strokeStyle = selected ? "#ffd54f" : hovered ? "rgba(255,255,255,0.90)" : "rgba(255,213,79,0.42)";
@@ -558,17 +559,19 @@ function _drawActCompleteContent() {
     ctx.fillText(habit.icon, x+cardW/2, y+48);
     setFont("bold 18px Arial"); ctx.fillStyle = "#ffd54f";
     ctx.fillText(habit.title, x+cardW/2, y+82);
-    setFont("bold 15px Arial"); ctx.fillStyle = "#8be9a8";
-    ctx.fillText("+ "+habit.benefit, x+cardW/2, y+119);
-    setFont("15px Arial"); ctx.fillStyle = "#ff9e9e";
-    ctx.fillText("− "+habit.cost, x+cardW/2, y+151);
+    setFont("bold 13px Arial"); ctx.fillStyle = "rgba(255,255,255,0.66)";
+    ctx.fillText("УРОВЕНЬ "+getHabitLevelLabel(nextLevel)+" / "+getHabitLevelLabel(RUN.maxHabitLevel), x+cardW/2, y+108);
+    setFont("bold 14px Arial"); ctx.fillStyle = "#8be9a8";
+    ctx.fillText("+ "+tier.benefit, x+cardW/2, y+137);
+    setFont("14px Arial"); ctx.fillStyle = "#ff9e9e";
+    ctx.fillText("− "+tier.cost, x+cardW/2, y+163);
     ctx.fillStyle = selected ? "rgba(255,213,79,0.34)" : "rgba(255,213,79,0.18)";
-    ctx.beginPath(); ctx.roundRect(x+68,y+173,cardW-136,36,18); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(x+68,y+179,cardW-136,32,16); ctx.fill();
     setFont("bold 15px Arial"); ctx.fillStyle = "#ffd54f";
-    ctx.fillText(IS_MOBILE ? "ВЫБРАТЬ" : (i+1)+" — ВЫБРАТЬ", x+cardW/2, y+197);
+    ctx.fillText(IS_MOBILE ? "ВЫБРАТЬ" : (i+1)+" — ВЫБРАТЬ", x+cardW/2, y+201);
   });
 
-  const chosen = getSelectedHabits().map(habit => habit.icon+" "+habit.title).join("  ·  ");
+  const chosen = getHabitProgressSummary();
   setFont("14px Arial"); ctx.fillStyle = "rgba(255,255,255,0.56)";
   ctx.fillText(chosen ? "Уже в характере: "+chosen : "Пока привычек нет", cx, 535);
 }
@@ -597,7 +600,7 @@ function _drawVictoryContent() {
   setFont("17px Arial"); ctx.fillStyle = "#b0bec5";
   ctx.fillText("Ранги актов: "+ranks, cx, 238);
 
-  const habits = getSelectedHabits().map(habit => habit.icon+" "+habit.title).join("  ·  ");
+  const habits = getHabitProgressSummary();
   setFont("15px Arial"); ctx.fillStyle = "rgba(255,255,255,0.72)";
   ctx.fillText(habits ? "Характер забега: "+habits : "Забег пройден без привычек", cx, 278);
 

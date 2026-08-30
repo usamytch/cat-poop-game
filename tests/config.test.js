@@ -313,10 +313,14 @@ describe('RUN and RUN_HABITS', () => {
 
   it('keeps every habit explicitly two-sided', () => {
     expect(RUN_HABITS.length).toBeGreaterThanOrEqual(6);
+    expect(RUN.maxHabitLevel).toBe(5);
     for (const habit of RUN_HABITS) {
-      expect(habit.benefit.length).toBeGreaterThan(0);
-      expect(habit.cost.length).toBeGreaterThan(0);
-      expect(Object.keys(habit.effects).length).toBeGreaterThanOrEqual(2);
+      expect(habit.levels).toHaveLength(RUN.maxHabitLevel);
+      for (const tier of habit.levels) {
+        expect(tier.benefit.length).toBeGreaterThan(0);
+        expect(tier.cost.length).toBeGreaterThan(0);
+        expect(Object.keys(tier.effects).length).toBeGreaterThanOrEqual(2);
+      }
     }
   });
 

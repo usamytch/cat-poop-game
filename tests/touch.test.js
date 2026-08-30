@@ -250,6 +250,13 @@ describe('touch.js — Canvas-кнопки меню и оверлеев', () => 
     expect(globalThis.chosenHabit_btn).toBe(1);
   });
 
+  it('тап по единственной поздней карточке работает в центре экрана', () => {
+    setGameVar('gameState', 'actComplete');
+    vm.runInThisContext('currentHabitChoices = [RUN_HABITS[0]];');
+    touchStart(handlers['touchstart'], [makeTouch(600, 382)]);
+    expect(globalThis.chosenHabit_btn).toBe(0);
+  });
+
   it('тап по ПРОДОЛЖИТЬ без новых привычек вызывает переход к акту', () => {
     setGameVar('gameState', 'actComplete');
     vm.runInThisContext('currentHabitChoices = [];');
