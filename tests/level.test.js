@@ -254,6 +254,22 @@ describe('generateLevel()', () => {
     expect(getLevelProgression(26).variantTier).toBe(1);
   });
 
+  it('uses authored arcade swaps for II–V and then cycles them', () => {
+    const hall = locationThemes.find(theme => theme.key === 'hall');
+    expect(makeActLocationTheme(hall, 0)).toBe(hall);
+
+    for (let tier = 1; tier <= hall.arcadePalettes.length; tier++) {
+      const variant = makeActLocationTheme(hall, tier);
+      expect(variant.palette).toBe(hall.arcadePalettes[tier - 1]);
+      expect(variant.paletteName).toBe(hall.arcadePalettes[tier - 1].name);
+      expect(variant.name).toContain(romanNumeral(tier + 1));
+    }
+
+    const cycled = makeActLocationTheme(hall, hall.arcadePalettes.length + 1);
+    expect(cycled.palette).toBe(hall.arcadePalettes[0]);
+    expect(hall.palette.wall).toBe('#e8d8c3');
+  });
+
   it('from level 5, some obstacles have moving = true', () => {
     level = 5;
     score = 0;

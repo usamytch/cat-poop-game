@@ -8,6 +8,17 @@ beforeAll(() => {
   loadGame();
 });
 
+function hexRgb(hex) {
+  const value = parseInt(hex.slice(1), 16);
+  return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
+}
+
+function colorDistance(a, b) {
+  const left = hexRgb(a);
+  const right = hexRgb(b);
+  return Math.sqrt(left.reduce((sum, value, index) => sum + (value - right[index]) ** 2, 0));
+}
+
 // ---------------------------------------------------------------------------
 describe('DIFF — difficulty modes', () => {
   it('only the two scored difficulty profiles are present', () => {
@@ -183,6 +194,38 @@ describe('obstacleCatalog', () => {
     };
     expect(Object.fromEntries(locationThemes.map(theme => [theme.key, theme.icon]))).toEqual(expectedIcons);
     expect(new Set(locationThemes.map(theme => theme.icon)).size).toBe(locationThemes.length);
+  });
+
+  it('gives every normal location four authored arcade palette swaps', () => {
+    const normalThemes = locationThemes.filter(theme => theme.key !== 'basement');
+    for (const theme of normalThemes) {
+      expect(theme.arcadePalettes, `${theme.key}: missing arcade palettes`).toHaveLength(4);
+      expect(new Set(theme.arcadePalettes.map(palette => palette.name)).size).toBe(4);
+      for (const palette of theme.arcadePalettes) {
+        for (const field of ['wall', 'floor', 'trim', 'accent', 'object', 'detail']) {
+          expect(palette[field], `${theme.key}/${palette.name}: invalid ${field}`)
+            .toMatch(/^#[0-9a-f]{6}$/);
+        }
+        expect(palette.shadow).toMatch(/^rgba\(/);
+        expect(palette.ui).toMatch(/^rgba\(/);
+      }
+    }
+    expect(locationThemes.find(theme => theme.key === 'basement')).not.toHaveProperty('arcadePalettes');
+  });
+
+  it('makes every swap visibly different from its location base palette', () => {
+    const slots = ['wall', 'floor', 'trim', 'accent'];
+    for (const theme of locationThemes.filter(item => item.key !== 'basement')) {
+      for (const palette of theme.arcadePalettes) {
+        const distances = slots.map(slot => colorDistance(theme.palette[slot], palette[slot]));
+        const average = distances.reduce((sum, value) => sum + value, 0) / distances.length;
+        expect(average, `${theme.key}/${palette.name}: palette shift is too subtle`).toBeGreaterThan(50);
+        expect(
+          distances.filter(distance => distance >= 70).length,
+          `${theme.key}/${palette.name}: fewer than two strong color changes`
+        ).toBeGreaterThanOrEqual(2);
+      }
+    }
   });
 
   it('all obstacle types from locationThemes are in catalog', () => {

@@ -224,37 +224,24 @@ function romanNumeral(n) {
   return out || "I";
 }
 
-function adjustHexColor(hex, amount) {
-  if (typeof hex !== "string" || !/^#[0-9a-fA-F]{6}$/.test(hex)) return hex;
-  const n = parseInt(hex.slice(1), 16);
-  const r = clamp(((n >> 16) & 255) + amount, 0, 255);
-  const g = clamp(((n >> 8) & 255) + amount, 0, 255);
-  const b = clamp((n & 255) + amount, 0, 255);
-  return "#" + [r, g, b].map(v => Math.round(v).toString(16).padStart(2, "0")).join("");
-}
-
-function tintPaletteForVariant(palette, variantTier) {
-  if (variantTier <= 0) return palette;
-  const tier = Math.min(variantTier, 6);
-  const floorShift = -10 * tier;
-  const wallShift = -6 * tier;
-  const trimShift = -14 * tier;
-  const accentShift = tier % 2 === 0 ? 8 * tier : -4 * tier;
-  return {
-    ...palette,
-    wall:   adjustHexColor(palette.wall, wallShift),
-    floor:  adjustHexColor(palette.floor, floorShift),
-    trim:   adjustHexColor(palette.trim, trimShift),
-    accent: adjustHexColor(palette.accent, accentShift),
-  };
+function getArcadePalette(theme, variantTier) {
+  if (variantTier <= 0 || !Array.isArray(theme.arcadePalettes) || theme.arcadePalettes.length === 0) {
+    return theme.palette;
+  }
+  // Как в картриджных аркадах: не бесконечное линейное затемнение, а
+  // циклическая смена нескольких авторских colorways. Геометрия и баланс от
+  // выбора палитры не зависят.
+  return theme.arcadePalettes[(variantTier - 1) % theme.arcadePalettes.length];
 }
 
 function makeActLocationTheme(theme, variantTier) {
   if (variantTier <= 0) return theme;
+  const palette = getArcadePalette(theme, variantTier);
   const copy = {
     ...theme,
     name: `${theme.name} ${romanNumeral(variantTier + 1)}`,
-    palette: tintPaletteForVariant(theme.palette, variantTier),
+    palette,
+    paletteName: palette.name || "Arcade swap",
   };
   return copy;
 }

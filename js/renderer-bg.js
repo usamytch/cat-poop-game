@@ -400,10 +400,48 @@ function _drawDecorTo(bctx, wallEmbedOnly) {
   }
 }
 
+// ===== ARCADE PALETTE MAPPING ДЛЯ МЕБЕЛИ =====
+// Базовые цвета каталога сохраняют различия между типами предметов. В поздних
+// актах они смешиваются с семантическими object/detail цветами комнаты, поэтому
+// весь экран меняется как единая 8-bit палитра, а не только стена и пол.
+let _obstaclePaletteRef = null;
+const _obstaclePaletteCache = new Map();
+
+function _mixHexColors(base, target, amount) {
+  if (!/^#[0-9a-fA-F]{6}$/.test(base || "") || !/^#[0-9a-fA-F]{6}$/.test(target || "")) return base;
+  const a = parseInt(base.slice(1), 16);
+  const b = parseInt(target.slice(1), 16);
+  const mix = channel => Math.round(channel(a) + (channel(b) - channel(a)) * amount);
+  const red = value => (value >> 16) & 255;
+  const green = value => (value >> 8) & 255;
+  const blue = value => value & 255;
+  return "#" + [mix(red), mix(green), mix(blue)]
+    .map(value => value.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+function _getArcadeObstacleMeta(type) {
+  const base = obstacleCatalog[type];
+  const palette = currentLocation && currentLocation.palette;
+  if (!base || !palette || (!palette.object && !palette.detail)) return base;
+  if (_obstaclePaletteRef !== palette) {
+    _obstaclePaletteRef = palette;
+    _obstaclePaletteCache.clear();
+  }
+  if (!_obstaclePaletteCache.has(type)) {
+    _obstaclePaletteCache.set(type, {
+      ...base,
+      color: palette.object ? _mixHexColors(base.color, palette.object, 0.58) : base.color,
+      detail: palette.detail ? _mixHexColors(base.detail, palette.detail, 0.52) : base.detail,
+    });
+  }
+  return _obstaclePaletteCache.get(type);
+}
+
 // ===== РИСОВАНИЕ ПРЕПЯТСТВИЙ =====
 function _drawObstacleTo(bctx, ob) {
   const {x, y, width:w, height:h, type} = ob;
-  const meta = obstacleCatalog[type];
+  const meta = _getArcadeObstacleMeta(type);
   const sway = ob.moving ? Math.sin(ob.movingOffset || 0)*4 : 0;
   const ox = x + (ob.axis === "x" ? sway : 0);
   const oy = y + (ob.axis === "y" ? sway : 0);
