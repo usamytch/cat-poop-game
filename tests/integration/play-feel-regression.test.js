@@ -150,6 +150,47 @@ describe('play-feel regression scenarios', () => {
     expect(owner.x).toBeGreaterThan(startPx.x);
   });
 
+  it('basement patrol keeps making valid progress across corridor and DFS seeds', () => {
+    const originalCanSeePlayer = owner._canSeePlayer;
+    owner._canSeePlayer = () => false;
+
+    try {
+      for (const mode of ['corridor', 'dfs']) {
+        for (let seed = 1; seed <= 6; seed++) {
+          level = mode === 'dfs' ? 20 : 9;
+          globalSeed = seed * 7919;
+          cheatBasement = mode === 'corridor';
+          cheatDfs = mode === 'dfs';
+          generateLevel();
+          owner.activate();
+          owner.awarenessState = 'guard';
+          owner.lastKnownTarget = null;
+          owner.pathTimer = 0;
+
+          const startX = owner.x;
+          const startY = owner.y;
+          let maxDistanceSq = 0;
+          for (let frame = 0; frame < 180; frame++) {
+            owner._updateAwareness();
+            if (owner.nextNode) {
+              const dc = Math.abs(owner.nextNode.col - owner.currentNode.col);
+              const dr = Math.abs(owner.nextNode.row - owner.currentNode.row);
+              expect(dc + dr, `${mode} seed=${seed} frame=${frame}`).toBe(1);
+            }
+            const dx = owner.x - startX;
+            const dy = owner.y - startY;
+            maxDistanceSq = Math.max(maxDistanceSq, dx * dx + dy * dy);
+          }
+
+          expect(maxDistanceSq, `${mode} seed=${seed} stayed frozen`).toBeGreaterThan(GRID * GRID);
+          expect(owner.awarenessState).toBe('search');
+        }
+      }
+    } finally {
+      owner._canSeePlayer = originalCanSeePlayer;
+    }
+  });
+
   it('panic pressure has a stronger shake near failure than at panic threshold', () => {
     player.urge = player.maxUrge * 0.8;
     player.update();

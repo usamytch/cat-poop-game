@@ -208,22 +208,21 @@ describe('owner.activate()', () => {
     expect(owner.fleeTimer).toBe(0);
   });
 
-  it('position set to corner farthest from player', () => {
+  it('position set to a reachable grid corner farthest from player', () => {
     player.x = 100;
     player.y = 300;
     difficulty = 'normal';
     level = 2; // normal.firstLvl = 2
     owner.activate();
-    const b = getPlayBounds();
-    // Owner should be placed in one of the four corners
+    // Owner should be placed exactly on one of the four grid corners.
     const corners = [
-      { x: b.right - owner.width - 20, y: b.top + 20 },
-      { x: b.right - owner.width - 20, y: b.bottom - owner.height - 20 },
-      { x: b.left + 20, y: b.top + 20 },
-      { x: b.left + 20, y: b.bottom - owner.height - 20 },
+      cellToPixel(GRID_COLS - 1, 0),
+      cellToPixel(GRID_COLS - 1, GRID_ROWS - 1),
+      cellToPixel(0, 0),
+      cellToPixel(0, GRID_ROWS - 1),
     ];
     const isCorner = corners.some(c =>
-      Math.abs(owner.x - c.x) < 2 && Math.abs(owner.y - c.y) < 2
+      owner.x === c.x && owner.y === c.y
     );
     expect(isCorner).toBe(true);
   });

@@ -68,15 +68,32 @@ const owner = {
       (diff.baseSpd + (effectiveLevel-1)*diff.spdPerLvl) * getOwnerSpeedScale(level),
       diff.maxSpd
     ) * getRunOwnerSpeedScale();
+    const catCell = pixelToCell(player.x + player.size / 2, player.y + player.size / 2);
+    const ownerWCells = Math.ceil(this.width / GRID);
+    const ownerHCells = Math.ceil(this.height / GRID);
+
+    // Свободного прямоугольника недостаточно: раскладка мебели может оставить
+    // чистый, но отрезанный от кота угол. Спавн принимается только при наличии
+    // A*-маршрута и сразу привязывается к точной grid-позиции.
+    const reachableSpawnAt = (col, row) => {
+      if (col < 0 || row < 0 ||
+          col + ownerWCells > GRID_COLS || row + ownerHCells > GRID_ROWS) return null;
+      if (!cellsFree(col, row, ownerWCells, ownerHCells)) return null;
+      const pos = cellToPixel(col, row);
+      if (hitsObstacles({ x: pos.x, y: pos.y, width: this.width, height: this.height })) return null;
+      const path = aStarPath(
+        col, row,
+        catCell.col, catCell.row,
+        this.width, this.height
+      );
+      return path && path.length > 0 ? { x: pos.x, y: pos.y, col, row } : null;
+    };
 
     // ===== Безопасный ячеечный спавн в подвале =====
     // В подвале пиксельные углы могут попасть в заблокированные колонки (DFS: cols 28-29).
     // Используем ячеечный поиск: spiral search от углов сетки, максимально далёких от кота.
     let best = null;
     if (basementMode !== "") {
-      const catCell = pixelToCell(player.x + player.size/2, player.y + player.size/2);
-      const ownerWCells = Math.ceil(this.width / GRID);
-      const ownerHCells = Math.ceil(this.height / GRID);
       // Четыре угла сетки (ячеечные координаты)
       const cornerCells = [
         { col: 0,             row: 0             },
@@ -100,20 +117,19 @@ const owner = {
               if (Math.abs(dr) !== radius && Math.abs(dc) !== radius) continue;
               const col = corner.col + dc;
               const row = corner.row + dr;
-              if (col < 0 || row < minRow || col + ownerWCells > GRID_COLS || row + ownerHCells > GRID_ROWS || row > maxRow) continue;
-              if (!cellsFree(col, row, ownerWCells, ownerHCells)) continue;
-              const pos = cellToPixel(col, row);
-              if (!hitsObstacles({ x: pos.x, y: pos.y, width: this.width, height: this.height })) {
-                best = { x: pos.x, y: pos.y, col, row };
-                break outer;
-              }
+              if (row < minRow || row > maxRow) continue;
+              const candidate = reachableSpawnAt(col, row);
+              if (!candidate) continue;
+              best = candidate;
+              break outer;
             }
           }
         }
       }
     }
 
-    // Fallback (открытые уровни и подвал без свободной ячейки): пиксельные углы
+    // Открытые уровни и fallback Подвала: сначала проверяем дальние углы, затем
+    // всю сетку. Это редкая работа при activate(), а не часть горячего цикла.
     if (!best) {
       const b = getPlayBounds();
       const corners = [
@@ -128,33 +144,38 @@ const owner = {
         const dc = (c.x-player.x)**2 + (c.y-player.y)**2;
         return dc - da;
       });
-      // Pick the farthest corner that doesn't overlap any obstacle
+      // Pick the farthest reachable corner.
       for (const c of corners) {
-        if (!hitsObstacles({x:c.x, y:c.y, width:this.width, height:this.height})) {
-          best = c; break;
-        }
+        const cell = pixelToCell(c.x + this.width / 2, c.y + this.height / 2);
+        const candidate = reachableSpawnAt(cell.col, cell.row);
+        if (!candidate) continue;
+        best = candidate;
+        break;
       }
-      // Fallback: spiral outward from the best corner to find a free grid cell
+
+      // Если мебель отрезала все четыре угла, ищем наиболее далёкую от кота
+      // достижимую клетку по всей карте вместо спавна в изолированном кармане.
       if (!best) {
-        const fc = corners[0];
-        const ownerWCells = Math.ceil(this.width / GRID);
-        const ownerHCells = Math.ceil(this.height / GRID);
-        const startCell = pixelToCell(fc.x + this.width/2, fc.y + this.height/2);
-        outer: for (let radius = 0; radius <= 6; radius++) {
-          for (let dr = -radius; dr <= radius; dr++) {
-            for (let dc = -radius; dc <= radius; dc++) {
-              if (Math.abs(dr) !== radius && Math.abs(dc) !== radius) continue;
-              const col = startCell.col + dc;
-              const row = startCell.row + dr;
-              if (col < 0 || row < 0 || col + ownerWCells > GRID_COLS || row + ownerHCells > GRID_ROWS) continue;
-              if (!cellsFree(col, row, ownerWCells, ownerHCells)) continue;
-              const pos = cellToPixel(col, row);
-              best = {x: pos.x, y: pos.y};
-              break outer;
+        let bestDistanceSq = -1;
+        for (let row = 0; row < GRID_ROWS; row++) {
+          for (let col = 0; col < GRID_COLS; col++) {
+            const candidate = reachableSpawnAt(col, row);
+            if (!candidate) continue;
+            const dc = col - catCell.col;
+            const dr = row - catCell.row;
+            const distanceSq = dc * dc + dr * dr;
+            if (distanceSq > bestDistanceSq) {
+              bestDistanceSq = distanceSq;
+              best = candidate;
             }
           }
         }
-        if (!best) best = fc; // absolute fallback
+        // Валидный уровень гарантирует хотя бы клетку игрока; defensive fallback
+        // сохраняет activate() тотальным даже при искусственно сломанной карте.
+        if (!best) {
+          const pos = cellToPixel(catCell.col, catCell.row);
+          best = { x: pos.x, y: pos.y, col: catCell.col, row: catCell.row };
+        }
       }
     }
 
@@ -163,7 +184,7 @@ const owner = {
 
     // Grid-node state reset
     if (best.col !== undefined) {
-      // Подвал: ячеечный спавн — currentNode точный
+      // Проверенный ячеечный спавн — currentNode точный.
       this.currentNode = { col: best.col, row: best.row };
     } else {
       // Открытые уровни: вычисляем ячейку из пиксельной позиции
@@ -393,6 +414,64 @@ const owner = {
     return dx*dx + dy*dy <= OWNER_AI.targetArrivalRadius * OWNER_AI.targetArrivalRadius;
   },
 
+  // Подвал не даёт хозяину всеведения: между визуальными контактами и шумом
+  // он выбирает только случайные достижимые точки для осмотра. Кандидаты
+  // проверяются тем же A*, поэтому патруль не застывает у изолированной клетки.
+  _chooseBasementPatrolTarget() {
+    const start = this.currentNode ||
+      pixelToCell(this.x + this.width / 2, this.y + this.height / 2);
+    let bestPath = null;
+    let bestScore = -Infinity;
+
+    for (let i = 0; i < OWNER_AI.basementPatrolCandidates; i++) {
+      const col = Math.floor(aiRng() * GRID_COLS);
+      const row = 1 + Math.floor(aiRng() * Math.max(1, GRID_ROWS - 2));
+      if ((col === start.col && row === start.row) || !isCellFree(col, row)) continue;
+
+      const path = aStarPath(
+        start.col, start.row,
+        col, row,
+        this.width, this.height
+      );
+      if (!path || path.length < 3) continue;
+
+      const distanceScore = Math.min(path.length, OWNER_AI.basementPatrolIdealPathCells);
+      const overshootPenalty = Math.max(
+        0,
+        path.length - OWNER_AI.basementPatrolIdealPathCells
+      ) * 0.2;
+      const score = distanceScore - overshootPenalty + aiRng() * 0.05;
+      if (score > bestScore) {
+        bestScore = score;
+        bestPath = path;
+      }
+    }
+
+    // На крайне тесной карте всё равно делаем хотя бы один осмысленный шаг.
+    if (!bestPath) {
+      const dirs = [
+        { dc: 1, dr: 0 },
+        { dc: 0, dr: 1 },
+        { dc: -1, dr: 0 },
+        { dc: 0, dr: -1 },
+      ];
+      const offset = Math.floor(aiRng() * dirs.length);
+      for (let i = 0; i < dirs.length; i++) {
+        const dir = dirs[(i + offset) % dirs.length];
+        const col = start.col + dir.dc;
+        const row = start.row + dir.dr;
+        if (!isCellFree(col, row)) continue;
+        bestPath = [start, { col, row }];
+        break;
+      }
+    }
+
+    if (!bestPath) return null;
+    const cell = bestPath[bestPath.length - 1];
+    const pos = cellToPixel(cell.col, cell.row);
+    return { x: pos.x, y: pos.y };
+  },
+
   _updateAwareness() {
     const canSeePlayer = this._canSeePlayer();
 
@@ -410,7 +489,14 @@ const owner = {
 
     let target = null;
     if (this.awarenessState === "guard") {
-      return;
+      // В обычной комнате guard действительно наблюдает с места. В темноте
+      // Подвала вечная неподвижность выглядит как зависание и не даёт фонарику
+      // снова найти кота, поэтому после COMBO/потери следа начинается патруль.
+      if (basementMode === "") return;
+      const patrolTarget = this._chooseBasementPatrolTarget();
+      if (!patrolTarget) return;
+      this.lastKnownTarget = patrolTarget;
+      this._setAwarenessState("search");
     }
 
     if (this.awarenessState === "heard") {
@@ -434,10 +520,35 @@ const owner = {
         return;
       }
       if (this._targetReached(target)) {
+        if (basementMode !== "") {
+          // Пока хозяин осматривает точку, луч действительно проходит по
+          // комнате. Это и визуальная обратная связь, и честный шанс заметить
+          // кота без знания его координат сквозь стены.
+          const angle = OWNER_AI.basementScanRadiansPerTick;
+          const cos = Math.cos(angle);
+          const sin = Math.sin(angle);
+          const facingX = this.facingX * cos - this.facingY * sin;
+          const facingY = this.facingX * sin + this.facingY * cos;
+          this.facingX = facingX;
+          this.facingY = facingY;
+        }
         this.searchTimer--;
         if (this.searchTimer <= 0) {
-          this._setAwarenessState("guard");
-          return;
+          if (basementMode !== "") {
+            const patrolTarget = this._chooseBasementPatrolTarget();
+            if (patrolTarget) {
+              this.lastKnownTarget = patrolTarget;
+              this.searchTimer = DIFF[difficulty].searchDuration;
+              this.pathTimer = 0;
+              target = patrolTarget;
+            } else {
+              this._setAwarenessState("guard");
+              return;
+            }
+          } else {
+            this._setAwarenessState("guard");
+            return;
+          }
         }
       }
     }
@@ -615,6 +726,17 @@ const owner = {
       return;
     }
     this.nextNode = this.nodeQueue.shift();
+    const dc = Math.abs(this.nextNode.col - this.currentNode.col);
+    const dr = Math.abs(this.nextNode.row - this.currentNode.row);
+    if (dc + dr !== 1) {
+      // Защитный контракт: некорректно склеенный хвост пути не превращается
+      // в диагональный проход сквозь стену. Следующий tick построит новый A*.
+      this.nextNode = null;
+      this.nodeQueue = [];
+      this.moveProgress = 0;
+      this.pathTimer = 0;
+      return;
+    }
     // Вычисляем длину сегмента явно (обычно 40px, но future-proof)
     const fromPx = cellToPixel(this.currentNode.col, this.currentNode.row);
     const toPx   = cellToPixel(this.nextNode.col,    this.nextNode.row);
@@ -754,8 +876,10 @@ const owner = {
       this.pathTimer = this.PATH_RECALC; // fallback интервал
       this.lastRepathGoalCell = { col: goalCell.col, row: goalCell.row };
 
-      // Стартовая ячейка: currentNode если есть, иначе вычисляем из пикселей
-      const ownerCell = this.currentNode ||
+      // Если сегмент уже начат, он остаётся зафиксированным: новый хвост пути
+      // строится от nextNode. Иначе repath от currentNode мог бы склеить старый
+      // первый шаг с новым маршрутом и создать несмежный сегмент на развилке.
+      const ownerCell = this.nextNode || this.currentNode ||
         pixelToCell(this.x + this.width/2, this.y + this.height/2);
 
       if (typeof _debugSteering !== "undefined" && _debugSteering) {

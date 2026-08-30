@@ -108,7 +108,11 @@ npx vitest run tests/integration/play-feel-regression.test.js
 
 ## Когда расширять покрытие
 
-- Любая правка `js/owner.js` требует как минимум `tests/owner-grid.test.js` и релевантный integration-test.
+- Любая правка поведения хозяина — `js/owner.js`, его AI/восприятия/навигации,
+  скорости, реакций или влияющих на него правил локаций — требует как минимум
+  `tests/owner-grid.test.js`, релевантный integration-test и завершающий полный
+  `npm run test:monte-carlo`. Owner Monte Carlo обязан пройти и открытое
+  преследование, и патруль обеих карт Подвала.
 - Любая правка генерации уровня требует `tests/level.test.js`, `tests/grid.test.js`, проверки подвала и обычной reachability-проверки от спавна до лотка.
 - Любая правка баланса сложности требует `tests/config.test.js`, `tests/player.test.js` и интеграционных сценариев срочности.
 - Любая новая механика бонуса требует unit-теста бонуса, pickup-теста игрока и хотя бы одного интеграционного сценария.

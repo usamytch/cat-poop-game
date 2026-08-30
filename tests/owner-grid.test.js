@@ -218,6 +218,31 @@ describe('grid-node movement — node arrival', () => {
 // Grid-node movement — open levels
 // ---------------------------------------------------------------------------
 describe('grid-node movement — open levels', () => {
+  it('activate skips a free-looking corner disconnected from the player', () => {
+    basementMode = '';
+    level = 10;
+    const playerPos = cellToPixel(5, 6);
+    player.x = playerPos.x;
+    player.y = playerPos.y;
+
+    // Полная вертикальная перегородка: дальние правые углы свободны физически,
+    // но A* не может провести из них хозяина к коту слева.
+    for (let row = 0; row < GRID_ROWS; row++) {
+      occupiedCells.add(cellKey(15, row));
+    }
+
+    owner.activate();
+    const playerCell = pixelToCell(player.x + player.size / 2, player.y + player.size / 2);
+    const path = aStarPath(
+      owner.currentNode.col, owner.currentNode.row,
+      playerCell.col, playerCell.row,
+      owner.width, owner.height
+    );
+
+    expect(owner.currentNode.col).toBeLessThan(15);
+    expect(path && path.length).toBeGreaterThan(0);
+  });
+
   it('owner makes forward progress on open level (straight path, no obstacles)', () => {
     basementMode = '';
     obstacles.length = 0;
@@ -1230,6 +1255,34 @@ describe('self-loop guard — _advanceToNextNode skips currentNode duplicates', 
     // And nextNode is the real adjacent node
     expect(owner.nextNode.col).toBe(5);
     expect(owner.nextNode.row).toBe(8);
+  });
+
+  it('repath at a junction keeps every committed and replacement segment adjacent', () => {
+    obstacles.length = 0;
+    occupiedCells.clear();
+    basementMode = 'corridor';
+    owner.currentNode = { col: 5, row: 5 };
+    owner.nextNode = { col: 6, row: 5 };
+    owner.nodeQueue = [{ col: 7, row: 5 }];
+    owner.moveProgress = 0.05;
+    owner.segmentLength = GRID;
+    owner.pathTimer = 0;
+    owner.lastRepathGoalCell = { col: 20, row: 5 };
+    const from = cellToPixel(5, 5);
+    owner.x = from.x + GRID * owner.moveProgress;
+    owner.y = from.y;
+
+    const target = cellToPixel(5, 2);
+    owner._moveTowardTarget(target.x, target.y, 2);
+
+    for (let frame = 0; frame < 30; frame++) {
+      if (owner.nextNode) {
+        const dc = Math.abs(owner.nextNode.col - owner.currentNode.col);
+        const dr = Math.abs(owner.nextNode.row - owner.currentNode.row);
+        expect(dc + dr).toBe(1);
+      }
+      owner._updateGridMovement(2);
+    }
   });
 });
 

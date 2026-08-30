@@ -104,6 +104,37 @@ describe('awareness transitions', () => {
     expect(DIFF.chaos.chaseMemory).toBeGreaterThan(DIFF.normal.chaseMemory);
     expect(DIFF.chaos.searchDuration).toBeGreaterThan(DIFF.normal.searchDuration);
   });
+
+  it('basement search scans with the flashlight instead of freezing in place', () => {
+    basementMode = 'corridor';
+    blockSight();
+    owner.awarenessState = 'search';
+    owner.lastKnownTarget = { x: owner.x, y: owner.y };
+    owner.searchTimer = 10;
+    owner.facingX = 1;
+    owner.facingY = 0;
+
+    owner._updateAwareness();
+
+    expect(owner.awarenessState).toBe('search');
+    expect(owner.searchTimer).toBe(9);
+    expect(owner.facingY).toBeGreaterThan(0);
+  });
+
+  it('basement guard resumes a reachable search patrol after losing the cat', () => {
+    basementMode = 'corridor';
+    blockSight();
+    owner.awarenessState = 'guard';
+    owner.lastKnownTarget = null;
+    owner.currentNode = pixelToCell(owner.x + owner.width / 2, owner.y + owner.height / 2);
+    aiRng = createRng(12345);
+
+    owner._updateAwareness();
+
+    expect(owner.awarenessState).toBe('search');
+    expect(owner.lastKnownTarget).not.toBeNull();
+    expect(owner.searchTimer).toBe(DIFF.normal.searchDuration);
+  });
 });
 
 describe('initial scored-run awareness', () => {
@@ -122,7 +153,8 @@ describe('initial scored-run awareness', () => {
   it('searches the cat spawn in Normal when furniture blocks initial sight', () => {
     difficulty = 'normal';
     level = 2;
-    obstacles.push({ id:'wall', x:430, y:10, width:80, height:600 });
+    // Блокирует прямой взгляд, но оставляет проходимый зазор сверху/снизу.
+    obstacles.push({ id:'wall', x:430, y:50, width:80, height:520 });
 
     owner.activate();
 
@@ -137,7 +169,7 @@ describe('initial scored-run awareness', () => {
   it('searches the cat spawn in Chaos when furniture blocks initial sight', () => {
     difficulty = 'chaos';
     level = 1;
-    obstacles.push({ id:'wall', x:430, y:10, width:80, height:600 });
+    obstacles.push({ id:'wall', x:430, y:50, width:80, height:520 });
 
     owner.activate();
 

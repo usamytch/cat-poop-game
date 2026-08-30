@@ -72,6 +72,9 @@ const OWNER_AI = {
   sightPadding: 2,
   basementConeHalfAngle: Math.PI / 4.5,
   basementCloseVision: 72,
+  basementScanRadiansPerTick: Math.PI / 72,
+  basementPatrolCandidates: 6,
+  basementPatrolIdealPathCells: 9,
   targetArrivalRadius: GRID * 0.9,
 };
 
