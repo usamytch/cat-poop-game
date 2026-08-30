@@ -133,9 +133,8 @@ const SCREEN_UI_LAYOUT = {
   pauseExitTutorial: { type:"exitTutorial", x:470, y:556, w:260, h:56 },
   lifeLostContinue: { type:"respawn", x:430, y:478, w:340, h:60 },
   tutorialContinue: { type:"finishTutorial", x:420, y:415, w:360, h:60 },
-  replay: { type:"replay", x:190, y:540, w:240, h:54 },
-  exportTelemetry: { type:"exportTelemetry", x:480, y:540, w:240, h:54 },
-  menu: { type:"menu", x:770, y:540, w:240, h:54 },
+  replay: { type:"replay", x:330, y:540, w:240, h:54 },
+  menu: { type:"menu", x:630, y:540, w:240, h:54 },
 };
 
 let startMenuHover = ""; // id наведённой Canvas-кнопки на любом экране
@@ -213,7 +212,7 @@ function getScreenUiTargets() {
   if (gameState === GameState.TUTORIAL_COMPLETE) return [SCREEN_UI_LAYOUT.tutorialContinue];
   if (gameState === GameState.WIN || gameState === GameState.LOSE ||
       gameState === GameState.CAUGHT || gameState === GameState.ACCIDENT) {
-    return [SCREEN_UI_LAYOUT.replay, SCREEN_UI_LAYOUT.exportTelemetry, SCREEN_UI_LAYOUT.menu];
+    return [SCREEN_UI_LAYOUT.replay, SCREEN_UI_LAYOUT.menu];
   }
   return [];
 }
@@ -251,8 +250,6 @@ function activateScreenUiTarget(target) {
   } else if (target.type === "replay") {
     const replayRunSeed = globalSeed;
     startGame(replayRunSeed);
-  } else if (target.type === "exportTelemetry") {
-    downloadSessionTelemetry();
   } else if (target.type === "menu") {
     runMode = "endless";
     setGameState(GameState.START, { reason: "menu" });
@@ -377,8 +374,9 @@ window.addEventListener("keydown", e => {
     toggleMute();
     return;
   }
-  // J — локальный JSON-экспорт текущего playtest. Никаких сетевых запросов.
-  if (e.key === "j" || e.key === "J") {
+  // Скрытый локальный экспорт для диагностики playtest. В пользовательском UI его нет.
+  if (e.code === "KeyJ" && e.ctrlKey && e.altKey && e.shiftKey) {
+    e.preventDefault();
     downloadSessionTelemetry();
     return;
   }

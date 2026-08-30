@@ -629,10 +629,12 @@ audio и tutorial-реакции.
 В обычном simulation tick выполняется только одна дешёвая проверка наличия
 активного replay, а телеметрия пишет данные лишь по событию или изменению ввода.
 
-Кнопка `ЭКСПОРТ JSON` на финале и клавиша `J` скачивают файл вручную. Поля
-`schemaVersion`, seed, режим и actions валидируются; `replaySessionScenario(json)`
-перезапускает забег с тем же seed и применяет движение, выстрелы и выбор
-привычек на записанных simulation ticks. Performance before/after закреплён в
+Пользовательского интерфейса для телеметрии нет. Скрытая диагностическая
+комбинация `Ctrl+Alt+Shift+J` скачивает текущую сессию только для локального
+playtest. Поля `schemaVersion`, seed, режим и actions валидируются;
+`replaySessionScenario(json)` перезапускает забег с тем же seed и применяет
+движение, выстрелы и выбор привычек на записанных simulation ticks. Performance
+before/after закреплён в
 [`plans/session-telemetry-performance.md`](plans/session-telemetry-performance.md).
 
 ---

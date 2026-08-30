@@ -75,7 +75,7 @@ export function buildFileBootstrap(projectRoot = PROJECT_ROOT) {
   }
 
   loadClassicScript("js/game-event-handlers.js?v=1")
-    .then(() => loadClassicScript("js/game.js?v=25"))
+    .then(() => loadClassicScript("js/game.js?v=26"))
     .catch(error => console.error("[FILE BOOTSTRAP]", error));
 })(globalThis.__CPG_FILE_RUNTIME__, globalThis);`;
 

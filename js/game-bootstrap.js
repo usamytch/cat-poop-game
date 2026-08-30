@@ -23,4 +23,4 @@ function loadClassicScript(src) {
 }
 
 await loadClassicScript("js/game-event-handlers.js?v=1");
-await loadClassicScript("js/game.js?v=25");
+await loadClassicScript("js/game.js?v=26");

@@ -187,8 +187,8 @@ describe('run overlays', () => {
     expect(labels).toContain('🎁 НАГРАДЫ ПЕРВОГО КРУГА ОТКРЫТЫ');
     expect(labels).toContain('Ранги актов: A  ·  S  ·  B  ·  A  ·  S');
     expect(labels).toContain('↻ ПОВТОРИТЬ');
-    expect(labels).toContain('⇩ ЭКСПОРТ JSON');
     expect(labels).toContain('↩ В МЕНЮ');
+    expect(labels).not.toContain('⇩ ЭКСПОРТ JSON');
   });
 
   it('renders explicit clickable actions on pause, life-loss and failure screens', () => {
@@ -207,15 +207,13 @@ describe('run overlays', () => {
     setTestGameState('caught');
     drawOverlay();
     expect(drawnLabels()).toContain('↻ ПОВТОРИТЬ');
-    expect(drawnLabels()).toContain('⇩ ЭКСПОРТ JSON');
     expect(drawnLabels()).toContain('↩ В МЕНЮ');
+    expect(drawnLabels()).not.toContain('⇩ ЭКСПОРТ JSON');
   });
 
   it('keeps all terminal actions separated by at least 16px', () => {
-    expect(SCREEN_UI_LAYOUT.exportTelemetry.x -
-      (SCREEN_UI_LAYOUT.replay.x + SCREEN_UI_LAYOUT.replay.w)).toBeGreaterThanOrEqual(16);
     expect(SCREEN_UI_LAYOUT.menu.x -
-      (SCREEN_UI_LAYOUT.exportTelemetry.x + SCREEN_UI_LAYOUT.exportTelemetry.w)).toBeGreaterThanOrEqual(16);
+      (SCREEN_UI_LAYOUT.replay.x + SCREEN_UI_LAYOUT.replay.w)).toBeGreaterThanOrEqual(16);
   });
 
   it('keeps resume and tutorial exit as separate buttons with a 16px gap', () => {

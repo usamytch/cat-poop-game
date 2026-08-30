@@ -1,7 +1,7 @@
 // ==========================================
 // game.test.js — state, stats, input, loop
 // ==========================================
-import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 import { loadGame } from './setup.js';
 
 beforeAll(() => {
@@ -448,6 +448,23 @@ describe('keyboard input handling', () => {
     keys[key] = false;
   }
 
+  it('keeps telemetry export behind the full diagnostic chord', () => {
+    startGame(24680);
+    const handler = window.addEventListener.mock.calls.find(call => call[0] === 'keydown')[1];
+    const exportSpy = vi.spyOn(sessionTelemetry, 'exportJSON');
+
+    handler({ key:'j', code:'KeyJ', ctrlKey:false, altKey:false, shiftKey:false, preventDefault() {} });
+    handler({ key:'J', code:'KeyJ', ctrlKey:true, altKey:false, shiftKey:true, preventDefault() {} });
+    expect(exportSpy).not.toHaveBeenCalled();
+
+    const preventDefault = vi.fn();
+    handler({ key:'J', code:'KeyJ', ctrlKey:true, altKey:true, shiftKey:true, preventDefault });
+    expect(exportSpy).toHaveBeenCalledTimes(1);
+    expect(preventDefault).toHaveBeenCalledTimes(1);
+
+    exportSpy.mockRestore();
+  });
+
   it('menu modes map to tutorial/normal/chaos while difficulty stays scored-only', () => {
     setTestGameState('start');
     difficulty = 'normal';
@@ -623,12 +640,12 @@ describe('mouse input on Canvas screens', () => {
     for (const terminalState of ['win', 'lose', 'caught', 'accident']) {
       setTestGameState(terminalState);
       globalSeed = 24680;
-      click(310, 567);
+      click(450, 567);
       expect(gameState).toBe('playing');
       expect(globalSeed).toBe(24680);
 
       setTestGameState(terminalState);
-      click(890, 567);
+      click(750, 567);
       expect(gameState).toBe('start');
     }
   });
