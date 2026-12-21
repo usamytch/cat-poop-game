@@ -67,13 +67,14 @@ function eachCellInRect(rect, fn) {
 }
 
 function setHasRectCells(set, rect) {
-  const clamped = clampCellRect(rect);
-  if (clamped.wCells !== rect.wCells || clamped.hCells !== rect.hCells) return true;
-  let found = false;
-  eachCellInRect(clamped, (c, r) => {
-    if (set.has(cellKey(c, r))) found = true;
-  });
-  return found;
+  const { col, row, wCells, hCells } = rect;
+  if (col < 0 || row < 0 || col + wCells > GRID_COLS || row + hCells > GRID_ROWS) return true;
+  for (let r = row; r < row + hCells; r++) {
+    for (let c = col; c < col + wCells; c++) {
+      if (set.has(cellKey(c, r))) return true;
+    }
+  }
+  return false;
 }
 
 function addRectCells(set, rect) {
@@ -100,13 +101,7 @@ function unmarkCells(col, row, wCells, hCells) {
 // Проверяет, что все ячейки в прямоугольнике col..col+wCells-1, row..row+hCells-1
 // свободны И находятся в пределах сетки
 function cellsFree(col, row, wCells, hCells) {
-  if (col < 0 || row < 0 || col + wCells > GRID_COLS || row + hCells > GRID_ROWS) return false;
-  for (let r = row; r < row + hCells; r++) {
-    for (let c = col; c < col + wCells; c++) {
-      if (occupiedCells.has(cellKey(c, r))) return false;
-    }
-  }
-  return true;
+  return !setHasRectCells(occupiedCells, makeCellRect(col, row, wCells, hCells));
 }
 
 // Проверяет, что ячейка (col, row) свободна (для A* и навигации)
@@ -166,8 +161,9 @@ function getFixedDecorationRects(theme) {
   add("mirror", WORLD.width - 250, 70, 120, 150);
   add("towel", 82, 220, 98, 24);
   add("shelves", 70, 60, 180, 90);
-  add("fridge", WORLD.width - 180, 90, 90, 170);
+  add("calendar", 1028, 106, 82, 91);
   add("clock", WORLD.width - 288, 62, 56, 56);
+  add("clouds", 0, WORLD.topPadding, WORLD.width, GRID * 3, 0);
   add("fireplace", WORLD.width - 260, 90, 170, 150);
   add("rack", 330, 70, 120, 170);
 
@@ -190,7 +186,7 @@ function buildFixedDecorationCells(theme) {
 
 function buildLevelVisualReservationCells(theme, progression = currentLevelProgression) {
   const cells = buildFixedDecorationCells(theme);
-  if (theme.key !== "basement" && progression && progression.actStep === 1) {
+  if (theme.key === "basement" || progression?.actStep === 1) {
     addRectCells(cells, pixelRectToCellRect((WORLD.width - 620) / 2, 14, 620, 82, 1));
   }
   return cells;
@@ -514,10 +510,20 @@ function pickObstacleType(theme, rng, compact = false) {
   return compactTypes[randInt(rng, 0, compactTypes.length - 1)];
 }
 
-function generateObstacle(theme, rng, index, movingAllowed, profile, visualBlockedCells = null, compact = false) {
-  const type = pickObstacleType(theme, rng, compact);
-  const meta = obstacleCatalog[type];
+function _addRoomObstacle(type, col, row, wCells, hCells) {
+  const pos = cellToPixel(col, row);
+  markCells(col, row, wCells, hCells);
+  obstacles.push({
+    id: `${type}-${obstacles.length}-${col}-${row}`,
+    type, col, row, wCells, hCells,
+    x: pos.x, y: pos.y, width: wCells * GRID, height: hCells * GRID,
+    moving: false, axis: "x", range: 0, speed: 0,
+    phase: 0, movingOffset: 0, baseX: pos.x, baseY: pos.y,
+  });
+}
 
+function _placeRoomAccent(type, rng, profile, reserved) {
+  const meta = obstacleCatalog[type];
   // Размер в ячейках (случайный в диапазоне)
   const wCells = randInt(rng, meta.wCells[0], meta.wCells[1]);
   const hCells = randInt(rng, meta.hCells[0], meta.hCells[1]);
@@ -529,66 +535,153 @@ function generateObstacle(theme, rng, index, movingAllowed, profile, visualBlock
   // Noise-фильтр: отклоняем позиции в "пустых" зонах карты плотности.
   // Это создаёт естественные кластеры — где-то густо, где-то пусто.
   const n = valueNoise(col, row, levelSeed);
-  if (n < profile.noiseThreshold && rng() > 0.35) return null;
+  if (n < profile.noiseThreshold && rng() > 0.35) return false;
 
   // Для центральных объектов на ранних уровнях — дополнительный шанс отклонить
   // позицию в центре, чтобы сохранить открытое пространство для манёвра.
   if (profile.centerOpen > 0) {
     const inCenter = col >= 7 && col <= 21 && row >= 3 && row <= 12;
-    if (inCenter && rng() < profile.centerOpen && zone !== "center") return null;
+    if (inCenter && rng() < profile.centerOpen && zone !== "center") return false;
   }
 
-  // Пиксельный размер кратен сетке
-  const w = wCells * GRID;
-  const h = hCells * GRID;
+  const rect = makeCellRect(col, row, wCells, hCells);
+  if (setHasRectCells(reserved, rect) || setHasRectCells(occupiedCells, expandCellRect(rect, profile.padding))) return false;
+  _addRoomObstacle(type, col, row, wCells, hCells);
+  return true;
+}
 
-  // Padding при проверке свободности — создаёт "воздух" между объектами.
-  // Маркируем только сам объект (без padding) — коллизии и A* не меняются.
-  const pad = profile.padding;
-  const checkCol = col - pad;
-  const checkRow = row - pad;
-  const checkW = wCells + pad * 2;
-  const checkH = hCells + pad * 2;
-  if (!cellsFree(checkCol, checkRow, checkW, checkH)) return null;
-
-  const pos = cellToPixel(col, row);
-
-  let moving = movingAllowed && rng() < (profile.movingChance || 0);
-  const axis = rng() > 0.5 ? "x" : "y";
-  // Движущиеся препятствия двигаются на 1 ячейку в каждую сторону.
-  // Инвариант: щель между препятствиями должна быть либо 0 (вплотную),
-  // либо ≥1 ячейка (40px, проходима для кота 36px и хозяина 36px).
-  // Движущееся препятствие с range=GRID создаёт промежуточные позиции
-  // (например, 20px), нарушая инвариант, если соседняя ячейка занята.
-  // Поэтому: движущееся препятствие должно иметь ≥2 свободных ячейки
-  // в направлении движения с каждой стороны (чтобы в крайней точке
-  // оставался зазор ≥1 ячейка).
-  if (moving) {
-    const clearOk = axis === "x"
-      ? cellsFree(col - 2, row, 2, hCells) && cellsFree(col + wCells, row, 2, hCells)
-      : cellsFree(col, row - 2, wCells, 2) && cellsFree(col, row + hCells, wCells, 2);
-    if (!clearOk) moving = false;
+// Выбираем место для всей группы сразу. Её пустые клетки — проходы, не коллизии.
+function _placeRoomGroup(group, reserved, target, rng, main) {
+  const w = Math.max(...group.map(piece => piece[1] + piece[3]));
+  const h = Math.max(...group.map(piece => piece[2] + piece[4]));
+  const mirror = rng() < 0.5;
+  const vertical = w < h;
+  const key = currentLocation.key;
+  const zone = decorItems[0];
+  const seed = randInt(rng, 1, 100000);
+  let best = null;
+  for (let row = 1; row < GRID_ROWS - h; row++) {
+    for (let col = 1; col < GRID_COLS - w; col++) {
+      const rect = makeCellRect(col, row, w, h);
+      if (setHasRectCells(reserved, rect)) continue;
+      const edge = Math.min(row, col, GRID_COLS - col - w, GRID_ROWS - row - h);
+      const dx = Math.abs(col + w / 2 - target.col);
+      const dy = Math.abs(row + h / 2 - target.row);
+      let cost = dx + dy + valueNoise(col, row, seed) * 3;
+      if (!main || key === "bathroom") cost += (edge - 1) * 5;
+      if (key === "street") cost += Math.max(0, 4 - row) * 6;
+      if (main && key === "hall" && zone) {
+        // У длинного края ковра, чтобы торцы остались открыты для разгона.
+        cost += zone.wCells > zone.hCells ? dx * 2 : dy * 2;
+      }
+      if (main && key === "kitchen" && zone) {
+        const tableCol = mirror ? col + w - 4 : col;
+        const gap = Math.max(0, tableCol - target.right, target.left - tableCol - 4)
+          + Math.max(0, row - target.bottom, target.top - row - 2);
+        cost += gap * 6;
+      }
+      if (!best || cost < best.cost) best = { ...rect, cost };
+    }
   }
-  const range = moving ? GRID : 0;
-  const speed = moving ? randRange(rng, 0.008, 0.02) * (profile.movingSpeedScale || 1) : 0;
+  if (!best) return false;
+  for (const [type, x, y, width, height] of group) {
+    const col = best.col + (mirror && !vertical ? w - x - width : x);
+    const row = best.row + (mirror && vertical ? h - y - height : y);
+    _addRoomObstacle(type, col, row, width, height);
+  }
+  addRectCells(reserved, expandCellRect(best, 1));
+  return true;
+}
 
-  if (visualBlockedCells &&
-      setHasRectCells(visualBlockedCells, obstacleSweepCellRect(col, row, wCells, hCells, moving, axis, range))) {
-    return null;
+// Движение назначается после расстановки. Все предыдущие траектории и обе
+// фазы Дачи учитываются целиком, даже когда предмета ещё нет в этой точке.
+function _assignRoomMotion(rng, profile, fixed, firstAccent) {
+  if (level < 5) return;
+  const sweeps = obstacles.slice();
+  let needMover = currentLevelProgression.isActPeak;
+  for (let i = firstAccent; i < obstacles.length; i++) {
+    const ob = obstacles[i];
+    if (i === firstAccent && (ob.type === "dresser" || ob.type === "laundry")) continue;
+    if (!needMover && rng() >= profile.movingChance) continue;
+    const horizontal = rng() < 0.5;
+    for (const axis of horizontal ? ["x","y"] : ["y","x"]) {
+      const { col, row, wCells, hCells } = ob;
+      const dx = axis === "x" ? 1 : 0;
+      const dy = 1 - dx;
+      const sweep = makeCellRect(col - dx, row - dy, wCells + 2 * dx, hCells + 2 * dy);
+      const clearance = expandCellRect(sweep, 1);
+      if (setHasRectCells(fixed, sweep) || decorItems.some(d => _cellRectsOverlap(d, clearance))) continue;
+      if (sweeps.some((other, j) => i !== j && _cellRectsOverlap(other, clearance))) continue;
+      if (sweep.col < dx || sweep.row < dy ||
+          sweep.col + sweep.wCells > GRID_COLS - dx || sweep.row + sweep.hCells > GRID_ROWS - dy) continue;
+      Object.assign(ob, {
+        moving: true, axis, range: GRID, speed: randRange(rng, 0.008, 0.02) * profile.movingSpeedScale,
+        phase: randRange(rng, 0, Math.PI * 2),
+      });
+      sweeps[i] = sweep;
+      needMover = false;
+      break;
+    }
+  }
+}
+
+function _furnishRoom(rng, progression, fixedDecorationCells, spawnZone) {
+  const profile = getLevelProfile(level);
+  const count = getObstacleCount(progression);
+  const ordinaryCount = count - (progression.variantTier > 0 ? 1 : 0);
+  const fixed = new Set(fixedDecorationCells);
+  addRectCells(fixed, spawnZone);
+  addRectCells(fixed, _litterBoxCellRect(1));
+  const reserved = new Set(fixed);
+  for (const zone of decorItems) {
+    const rect = expandCellRect(zone, zone.ruleKind === "kitchenFood" ? 1 : 0);
+    if (zone.ruleKind === "hallRug") {
+      if (zone.wCells > zone.hCells) { rect.col -= 2; rect.wCells += 4; }
+      else { rect.row -= 2; rect.hCells += 4; }
+      addRectCells(fixed, rect);
+    }
+    addRectCells(reserved, rect);
   }
 
-  // Маркируем только сам объект (без padding) — инвариант коллизий сохраняется
-  markCells(col, row, wCells, hCells);
+  const [main, side] = ROOM_GROUPS[currentLocation.key];
+  const zone = currentLocation.key === "kitchen" && decorItems.length
+    ? decorItems[currentLevelVariant % decorItems.length] : decorItems[0];
+  const target = zone ? {
+    col: zone.col + zone.wCells / 2, row: zone.row + zone.hCells / 2,
+    left: zone.col, top: zone.row, right: zone.col + zone.wCells, bottom: zone.row + zone.hCells,
+  } : _routeDecorTarget();
+  // Для вертикальной дорожки ставим пару вдоль боковой кромки.
+  let primary = zone?.ruleKind === "hallRug" && zone.hCells > zone.wCells
+    ? [["armchair",0,0,2,2], ["flowerPot",0,3,2,2]] : main;
+  while (primary.length && !_placeRoomGroup(primary, reserved, target, rng, true)) {
+    primary = primary.slice(0, -1);
+  }
+  const firstAccent = obstacles.length;
+  const corner = { col: obstacles[0]?.col < GRID_COLS / 2 ? 24 : 6, row: rng() < 0.5 ? 4 : 11 };
+  // Последняя попытка оставляет больше свободы зональному размещению.
+  const lastVariant = currentLevelVariant === LEVEL_QUALITY.candidateAttempts - 1;
+  const sideCount = Math.min(ordinaryCount - firstAccent, lastVariant ? 1 : side.length);
+  if (sideCount > 0 && !_placeRoomGroup(side.slice(0, sideCount), reserved, corner, rng, false) && sideCount > 1) {
+    _placeRoomGroup(side.slice(0, 1), reserved, corner, rng, false);
+  }
 
-  return {
-    id: `${type}-${index}-${Math.floor(rng() * 100000)}`,
-    type, col, row, wCells, hCells,
-    x: pos.x, y: pos.y, width: w, height: h,
-    moving, axis, range, speed,
-    phase: randRange(rng, 0, Math.PI * 2),
-    movingOffset: 0,
-    baseX: pos.x, baseY: pos.y,
-  };
+  const types = currentLocation.obstacleTypes;
+  const unique = ["fridge", "sink", "toilet"];
+  const counts = Object.fromEntries(types.map(type => [type, 0]));
+  for (const ob of obstacles) counts[ob.type]++;
+  // Сначала бережём воздух между одиночными предметами. В плотной комнате
+  // оставляем приоритет основным группам, проходам и компактному предмету.
+  const dense = { ...profile, padding: 0 };
+  for (let attempt = 0; obstacles.length < count && attempt < count * 80; attempt++) {
+    const compact = obstacles.length >= ordinaryCount;
+    const type = pickObstacleType(currentLocation, rng, compact);
+    if (unique.includes(type) && counts[type]) continue;
+    if (!compact && counts[type] > 1 && attempt < count * 12 &&
+        types.some(t => counts[t] < counts[type] && (!unique.includes(t) || !counts[t]))) continue;
+    const placement = attempt >= count * 28 && progression.variantTier > 0 ? dense : profile;
+    if (_placeRoomAccent(type, rng, placement, reserved)) counts[type]++;
+  }
+  _assignRoomMotion(rng, profile, fixed, firstAccent);
 }
 
 function _litterBoxCellRect(margin) {
@@ -626,36 +719,9 @@ function _buildDecorReservedCells(options) {
   return reserved;
 }
 
-function _buildGroundRuleReservedCells(options, includeStaticObstacles = true) {
-  const reserved = new Set();
-  addCellSet(reserved, options && options.fixedDecorationCells);
-  addRectCells(reserved, _litterBoxCellRect(1));
-  if (options && options.spawnZone) addRectCells(reserved, options.spawnZone);
-
-  // Hero ground zones must stay visually legible. Static furniture may sit
-  // close to them, but never on top; moving furniture keeps a full swept
-  // margin so the composition cannot become dirty later in the level.
-  for (const ob of obstacles) {
-    if (ob.moving) addRectCells(reserved, _obstacleVisualCellRect(ob));
-    else if (includeStaticObstacles) {
-      addRectCells(reserved, makeCellRect(ob.col, ob.row, ob.wCells, ob.hCells));
-    }
-  }
-  return reserved;
-}
-
 function _cellRectsOverlap(a, b) {
   return a.col < b.col + b.wCells && a.col + a.wCells > b.col &&
          a.row < b.row + b.hCells && a.row + a.hCells > b.row;
-}
-
-function _staticObstacleOverlapCount(rect) {
-  let count = 0;
-  for (const ob of obstacles) {
-    if (ob.moving) continue;
-    if (_cellRectsOverlap(rect, makeCellRect(ob.col, ob.row, ob.wCells, ob.hCells))) count++;
-  }
-  return count;
 }
 
 function _routeDecorTarget() {
@@ -672,8 +738,6 @@ function _routeDecorTarget() {
 }
 
 function _findDecorPlacement(sizes, reserved, target, options = {}) {
-  const maxStaticOverlaps = options.maxStaticOverlaps ?? 0;
-  const idealStaticOverlaps = options.idealStaticOverlaps ?? 0;
   const salt = options.salt || 0;
 
   for (const [wCells, hCells] of sizes) {
@@ -682,17 +746,14 @@ function _findDecorPlacement(sizes, reserved, target, options = {}) {
       for (let col = 0; col <= GRID_COLS - wCells; col++) {
         const rect = makeCellRect(col, row, wCells, hCells);
         if (setHasRectCells(reserved, rect)) continue;
-        const overlapCount = _staticObstacleOverlapCount(rect);
-        if (overlapCount > maxStaticOverlaps) continue;
 
         const centerCol = col + wCells / 2;
         const centerRow = row + hCells / 2;
         const routeDistance = Math.abs(centerCol - target.col) + Math.abs(centerRow - target.row);
-        const overlapPenalty = Math.abs(overlapCount - idealStaticOverlaps) * 3.5;
         const edgePenalty = (col === 0 || row === 0 || col + wCells === GRID_COLS ||
           row + hCells === GRID_ROWS) ? 1.5 : 0;
         const tieBreak = valueNoise(col + salt * 7, row + salt * 11, levelSeed ^ (salt * 2654435761));
-        const score = routeDistance + overlapPenalty + edgePenalty + tieBreak * 0.35;
+        const score = routeDistance + edgePenalty + tieBreak * 0.35;
         if (!best || score < best.score) best = { ...rect, score };
       }
     }
@@ -725,26 +786,7 @@ function _appendDecorItem(type, drawStyle, ruleKind, rect, extra = {}) {
 }
 
 function _placeRuleDecor(spec, reserved, target) {
-  let rect = _findDecorPlacement(spec.sizes, reserved, target, spec);
-  if (!rect && spec.fallbackReserved) {
-    rect = _findDecorPlacement(spec.sizes, spec.fallbackReserved, target, {
-      ...spec,
-      maxStaticOverlaps: spec.maxPrunedStatic ?? 2,
-      idealStaticOverlaps: 0,
-    });
-    if (rect) {
-      // The central act mechanic has priority over incidental clutter. On the
-      // rare dense candidate where no clean footprint exists, remove only the
-      // static objects occupying the chosen zone. Moving obstacles are hard-
-      // reserved and can never be pruned here.
-      for (let i = obstacles.length - 1; i >= 0; i--) {
-        const ob = obstacles[i];
-        if (ob.moving || !_cellRectsOverlap(rect, makeCellRect(ob.col, ob.row, ob.wCells, ob.hCells))) continue;
-        obstacles.splice(i, 1);
-        unmarkCells(ob.col, ob.row, ob.wCells, ob.hCells);
-      }
-    }
-  }
+  const rect = _findDecorPlacement(spec.sizes, reserved, target, spec);
   if (!rect) return null;
   const item = _appendDecorItem(spec.type, spec.drawStyle, spec.ruleKind, rect);
   addRectCells(reserved, clampCellRect(expandCellRect(rect, spec.margin ?? 1)));
@@ -754,24 +796,13 @@ function _placeRuleDecor(spec, reserved, target) {
 function _appendBathroomDryMat(wet, rng) {
   const wCells = 4;
   const hCells = 2;
-  const horizontal = wet.wCells >= wet.hCells;
-  const candidates = horizontal
-    ? [
-      makeCellRect(wet.col + 1, wet.row + Math.floor((wet.hCells - hCells) / 2), wCells, hCells),
-      makeCellRect(wet.col + wet.wCells - wCells - 1, wet.row + Math.floor((wet.hCells - hCells) / 2), wCells, hCells),
-      makeCellRect(wet.col + Math.floor((wet.wCells - wCells) / 2), wet.row + 1, wCells, hCells),
-      makeCellRect(wet.col + Math.floor((wet.wCells - wCells) / 2), wet.row + wet.hCells - hCells - 1, wCells, hCells),
-    ]
-    : [
-      makeCellRect(wet.col + Math.floor((wet.wCells - wCells) / 2), wet.row + 1, wCells, hCells),
-      makeCellRect(wet.col + Math.floor((wet.wCells - wCells) / 2), wet.row + wet.hCells - hCells - 1, wCells, hCells),
-      makeCellRect(wet.col + 1, wet.row + Math.floor((wet.hCells - hCells) / 2), wCells, hCells),
-      makeCellRect(wet.col + wet.wCells - wCells - 1, wet.row + Math.floor((wet.hCells - hCells) / 2), wCells, hCells),
-    ];
-  if (rng() >= 0.5) candidates.reverse();
-  const rect = candidates.find(candidate =>
-    _staticObstacleOverlapCount(clampCellRect(expandCellRect(candidate, 1))) === 0
-  ) || candidates[0];
+  const candidates = [
+    makeCellRect(wet.col + 1, wet.row + Math.floor((wet.hCells - hCells) / 2), wCells, hCells),
+    makeCellRect(wet.col + wet.wCells - wCells - 1, wet.row + Math.floor((wet.hCells - hCells) / 2), wCells, hCells),
+    makeCellRect(wet.col + Math.floor((wet.wCells - wCells) / 2), wet.row + 1, wCells, hCells),
+    makeCellRect(wet.col + Math.floor((wet.wCells - wCells) / 2), wet.row + wet.hCells - hCells - 1, wCells, hCells),
+  ];
+  const rect = candidates[randInt(rng, 0, candidates.length - 1)];
   return _appendDecorItem(
     "bathmat",
     "bathmat",
@@ -782,30 +813,25 @@ function _appendBathroomDryMat(wet, rng) {
 }
 
 function _generateAuthoredLocationDecor(theme, rng, count, options) {
-  const progression = options.progression || currentLevelProgression || getLevelProgression(level);
   const routeTarget = _routeDecorTarget();
 
   if (theme.key === "hall") {
-    const hardReserved = _buildGroundRuleReservedCells(options, false);
     const sizes = routeTarget.horizontal
       ? [[13,5],[12,5],[11,5],[10,4],[9,4]]
       : [[5,13],[5,12],[5,11],[4,10],[4,9]];
     _placeRuleDecor({
       type:"rug", drawStyle:"rug", ruleKind:"hallRug", sizes,
-      maxStaticOverlaps:0, idealStaticOverlaps:0, salt:1, margin:0,
-      fallbackReserved:hardReserved, maxPrunedStatic:2,
-    }, _buildGroundRuleReservedCells(options), routeTarget);
+      salt:1, margin:0,
+    }, _buildDecorReservedCells(options), routeTarget);
     return true;
   }
 
   if (theme.key === "bathroom") {
-    const hardReserved = _buildGroundRuleReservedCells(options, false);
     const wet = _placeRuleDecor({
       type:"tiles_decor", drawStyle:"tiles_decor", ruleKind:"bathroomWet",
       sizes:[[11,8],[10,8],[10,7],[9,7],[8,6]],
-      maxStaticOverlaps:0, idealStaticOverlaps:0, salt:2, margin:0,
-      fallbackReserved:hardReserved, maxPrunedStatic:2,
-    }, _buildGroundRuleReservedCells(options), routeTarget);
+      salt:2, margin:0,
+    }, _buildDecorReservedCells(options), routeTarget);
     if (wet) _appendBathroomDryMat(wet, rng);
     return true;
   }
@@ -820,23 +846,21 @@ function _generateAuthoredLocationDecor(theme, rng, count, options) {
     for (let i = 0; i < count; i++) {
       _placeRuleDecor({
         type:"food_spot", drawStyle:"food_spot", ruleKind:"kitchenFood",
-        sizes:[[4,4],[4,3],[3,3]], maxStaticOverlaps:0,
-        idealStaticOverlaps:0, salt:10 + i, margin:1,
+        sizes:[[4,4],[4,3],[3,3]],
+        salt:10 + i, margin:1,
       }, reserved, anchors[i % anchors.length]);
     }
     return true;
   }
 
   if (theme.key === "street") {
-    const reserved = _buildGroundRuleReservedCells(options);
-    const hardReserved = _buildGroundRuleReservedCells(options, false);
+    const reserved = _buildDecorReservedCells(options);
     const anchors = [routeTarget];
     for (let i = 0; i < count; i++) {
       _placeRuleDecor({
         type:"patch", drawStyle:"patch", ruleKind:"streetGrass",
         sizes:[[12,8],[11,8],[10,7],[9,6]],
-        maxStaticOverlaps:0, idealStaticOverlaps:0, salt:20 + i, margin:1,
-        fallbackReserved:hardReserved, maxPrunedStatic:2,
+        salt:20 + i, margin:1,
       }, reserved, anchors[i % anchors.length]);
     }
     return true;
@@ -892,17 +916,7 @@ function generateDecor(theme, rng, count, options = {}) {
 // Возвращает true если стена добавлена, false если ячейки заняты.
 function _makeWallObstacle(col, row, wCells, hCells) {
   if (!cellsFree(col, row, wCells, hCells)) return false;
-  markCells(col, row, wCells, hCells);
-  const pos = cellToPixel(col, row);
-  const type = hCells <= wCells ? "wall_h" : "wall_v";
-  obstacles.push({
-    id: `${type}-${obstacles.length}-${col}-${row}`,
-    type, col, row, wCells, hCells,
-    x: pos.x, y: pos.y,
-    width: wCells * GRID, height: hCells * GRID,
-    moving: false, axis: "x", range: 0, speed: 0,
-    phase: 0, movingOffset: 0, baseX: pos.x, baseY: pos.y,
-  });
+  _addRoomObstacle(hCells <= wCells ? "wall_h" : "wall_v", col, row, wCells, hCells);
   return true;
 }
 
@@ -1300,12 +1314,16 @@ function _candidateHasReachableLitterEntry(
     entityH,
     makeCellRect(c, r, lbW, lbH)
   );
+  // Считаем выходы, пока клетки лотка заняты, как в итоговой проверке карты.
+  const entry = path && path[path.length - 1];
+  const requiredExits = LEVEL_QUALITY.minLitterEntryExitsByStep[currentLevelProgression.actStep - 1];
+  const safe = entry && _freeExitCount(entry.col, entry.row) >= requiredExits;
   unmarkCells(c, r, lbW, lbH);
-  return !!path && path.length - 1 >= minPathSteps;
+  return !!safe && path.length - 1 >= minPathSteps;
 }
 
 function _litterBoxAllowedAt(c, r, lbW, lbH) {
-  // One full row below and one side column belong to the label and visual air.
+  // Keep the pulsing rim away from the screen edges and HUD.
   if (c < 1 || c + lbW > GRID_COLS - 1) return false;
   if (r + lbH > GRID_ROWS - 1) return false;
   if (basementMode === "corridor") {
@@ -1341,12 +1359,14 @@ function _relocateLitterBoxToReachableEntry(rng, spawnCol, spawnRow) {
     [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
   }
 
+  const reserved = buildLevelVisualReservationCells(currentLocation);
   const hudCols = 8, hudRows = 6;
   for (const preferredOnly of [true, false]) {
     for (const { c, r, preferred } of candidates) {
       if (preferredOnly && !preferred) continue;
       if (c < hudCols && r < hudRows) continue;
       if (!_litterBoxAllowedAt(c, r, lbW, lbH)) continue;
+      if (!_litterBoxClearOfFixedDecor(c, r, lbW, lbH, reserved)) continue;
       if (!cellsFree(c, r, lbW, lbH)) continue;
       if (!_candidateHasReachableLitterEntry(
         c, r, lbW, lbH, spawnCol, spawnRow, player.size, player.size, minPathSteps
@@ -1744,34 +1764,27 @@ function _ensureLevelReachable(spawnCol, spawnRow) {
 }
 
 // ===== ВМУРОВАННЫЕ ПРЕДМЕТЫ В СТЕНАХ ПОДВАЛА =====
-// Выбирает случайные ячейки внутри wall_h/wall_v и добавляет декоративные предметы
-// в decorItems (без коллизий). Работает для обоих режимов: corridor и dfs.
-// Количество предметов задаётся через BASEMENT.wallEmbedCount.
+// Пары отмечают повороты и концы стен. Клетки лотка тоже есть в occupiedCells,
+// поэтому соседей ищем только среди настоящих сегментов лабиринта.
 function _placeWallEmbeds(rng) {
-  // Собираем все ячейки, занятые стенами лабиринта (wall_h / wall_v)
-  const wallCells = [];
+  const walls = new Set();
+  for (const ob of obstacles) addRectCells(walls, ob);
+  const spots = [];
   for (const ob of obstacles) {
-    if (ob.type !== 'wall_h' && ob.type !== 'wall_v') continue;
-    for (let r = ob.row; r < ob.row + ob.hCells; r++) {
-      for (let c = ob.col; c < ob.col + ob.wCells; c++) {
-        wallCells.push({ c, r });
-      }
-    }
+    eachCellInRect(ob, (c, r) => {
+      const neighbors = [[1,0],[0,1],[-1,0],[0,-1]].filter(([x,y]) => walls.has(cellKey(c + x, r + y)));
+      const bend = neighbors.some(([x]) => x) && neighbors.some(([,y]) => y);
+      const rank = neighbors.length === 4 ? 0 : bend ? 3 : neighbors.length === 1 ? 2 : 1;
+      spots.push({ c, r, neighbors, rank: rank + rng() });
+    });
   }
-  if (wallCells.length === 0) return;
-
-  // Перемешиваем Fisher-Yates через детерминированный rng
-  for (let i = wallCells.length - 1; i > 0; i--) {
-    const j = randInt(rng, 0, i);
-    [wallCells[i], wallCells[j]] = [wallCells[j], wallCells[i]];
-  }
-
-  const types = currentLocation.obstacleTypes; // 6 вмурованных типов
+  spots.sort((a, b) => b.rank - a.rank);
   const count = randInt(rng, BASEMENT.wallEmbedCount.min, BASEMENT.wallEmbedCount.max);
-  const limit = Math.min(count, wallCells.length);
-  for (let i = 0; i < limit; i++) {
-    const { c, r } = wallCells[i];
-    const type = types[randInt(rng, 0, types.length - 1)];
+  const pairs = [["teddyBear","toyCar"], ["fishBones","ragMouse"], ["toyPlane","juiceCan"]];
+  const used = new Set();
+  const anchors = [];
+  function place(c, r, type) {
+    used.add(cellKey(c, r));
     const pos = cellToPixel(c, r);
     decorItems.push({
       type, col: c, row: r, wCells: 1, hCells: 1,
@@ -1781,6 +1794,18 @@ function _placeWallEmbeds(rng) {
       rotation: randRange(rng, -0.16, 0.16),
       embedVariant: randInt(rng, 0, 3),
     });
+  }
+  for (const spacing of [6, 3, 0]) {
+    for (const { c, r, neighbors } of spots) {
+      if (used.size >= count) return;
+      if (used.has(cellKey(c, r)) || anchors.some(a => Math.abs(a.c - c) + Math.abs(a.r - r) < spacing)) continue;
+      const peer = neighbors.find(([x,y]) => !used.has(cellKey(c + x, r + y)));
+      if (!peer && spacing) continue;
+      const pair = pairs[anchors.length % pairs.length];
+      anchors.push({ c, r });
+      place(c, r, pair[0]);
+      if (peer && used.size < count) place(c + peer[0], r + peer[1], pair[1]);
+    }
   }
 }
 
@@ -1825,26 +1850,6 @@ function _generateLevelCandidate(rng, progression) {
     } else {
       generateCorridorMaze(rng);
     }
-  } else {
-    // ===== ОБЫЧНЫЙ УРОВЕНЬ: препятствия =====
-    const obstCount = getObstacleCount(progression);
-    const compactAccentIndex = progression.variantTier > 0 ? obstCount - 1 : Infinity;
-    const movingAllowed = level >= 5;
-    const profile = getLevelProfile(level);
-    let att = 0;
-    while (obstacles.length < obstCount && att < obstCount * 80) {
-      att++;
-      const ob = generateObstacle(
-        currentLocation,
-        rng,
-        obstacles.length,
-        movingAllowed,
-        profile,
-        fixedDecorationCells,
-        obstacles.length >= compactAccentIndex
-      );
-      if (ob) obstacles.push(ob);
-    }
   }
 
   // Размещение лотка
@@ -1865,8 +1870,6 @@ function _generateLevelCandidate(rng, progression) {
   // клетке у лотка, а не к занятой клетке в его центре.
   if (currentLocation.key === "basement") {
     _ensureBasementReachable(spawnCol, spawnRow, rng);
-  } else {
-    _ensureLevelReachable(spawnCol, spawnRow);
   }
 
   // Позиция игрока
@@ -1879,17 +1882,11 @@ function _generateLevelCandidate(rng, progression) {
   const decorMin = decorRange.min;
   const decorMax = decorRange.max;
   const decorCount = randInt(rng, decorMin, decorMax);
-  generateDecor(currentLocation, rng, decorCount, {
-    fixedDecorationCells,
-    spawnZone: makeCellRect(blockCol, blockRow, 3, 3),
-    progression,
-  });
-
-  // Вмурованные предметы в стенах подвала — добавляются ПОСЛЕ generateDecor(),
-  // т.к. generateDecor() сбрасывает decorItems.length = 0 в начале.
-  // Работает для обоих режимов: corridor и dfs.
-  if (currentLocation.key === "basement") {
-    _placeWallEmbeds(rng);
+  const spawnZone = makeCellRect(blockCol, blockRow, 3, 3);
+  generateDecor(currentLocation, rng, decorCount, { fixedDecorationCells, spawnZone });
+  if (!basementMode) {
+    _furnishRoom(rng, progression, fixedDecorationCells, spawnZone);
+    _ensureLevelReachable(spawnCol, spawnRow);
   }
 
   return { spawnCol, spawnRow };
@@ -1982,7 +1979,6 @@ function _collectBonusCandidates(spawnCol, spawnRow, path, rng) {
       if (reachability.distance[index] < 0 || pathCells.has(cellKey(col, row))) continue;
       if (fixedDecorationCells.has(cellKey(col, row))) continue;
       if (mechanicDecorCells.has(cellKey(col, row))) continue;
-      if (typeof locationRuleCellReserved === "function" && locationRuleCellReserved(col, row)) continue;
       let detour = 8;
       for (const cell of path || []) {
         detour = Math.min(detour, Math.abs(cell.col - col) + Math.abs(cell.row - row));
@@ -2082,6 +2078,7 @@ function generateLevel() {
   const progression = getLevelProgression(level);
   currentLevelProgression = progression;
   _selectLevelLocation(progression);
+  if (typeof locationRuleState !== "undefined") locationRuleState.countryConservativePathSteps = 0;
   if (typeof stats !== "undefined" && typeof gameState !== "undefined" && gameState === GameState.PLAYING &&
       typeof shouldRecordRunStats === "function" && shouldRecordRunStats()) {
     stats.discoverLocation(currentLocation.key);
@@ -2108,12 +2105,9 @@ function generateLevel() {
   }
 
   _restoreLevelCandidate(bestCandidate);
-  // Правило размечается только на выбранном кандидате: не добавляет работу в
-  // candidate loop и не влияет на детерминированность геометрии.
-  if (typeof initLocationRule === "function") initLocationRule(progression);
-  if (currentLocation.key === "country" && typeof locationRuleState !== "undefined") {
-    locationRuleState.countryConservativePathSteps = bestCandidate.report.pathLengthCells || 0;
-  }
+  if (basementMode) _placeWallEmbeds(createRng(mixSeed(levelSeed, 0x57414c4c)));
+  // Пока обе группы Дачи твёрдые, BFS гарантирует путь к каждому бонусу
+  // даже после смены фазы. Отдельной проверки клетки под предметом недостаточно.
   const bonusRng = createRng(mixSeed(levelSeed, 0x424f4e55));
   _spawnReachableBonuses(
     progression,
@@ -2122,6 +2116,10 @@ function generateLevel() {
     bonusRng,
     bestCandidate.report.path
   );
+  if (typeof initLocationRule === "function") initLocationRule(progression);
+  if (currentLocation.key === "country" && typeof locationRuleState !== "undefined") {
+    locationRuleState.countryConservativePathSteps = bestCandidate.report.pathLengthCells || 0;
+  }
   currentLevelQualityReport = buildLevelQualityReport(
     bestCandidate.spawnCol,
     bestCandidate.spawnRow,

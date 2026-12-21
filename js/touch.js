@@ -164,12 +164,26 @@ if (IS_MOBILE) {
   canvas.addEventListener("touchend",    onTouchEnd, { passive: false });
   canvas.addEventListener("touchcancel", onTouchEnd, { passive: false });
 
+  // Координаты касания неизменны. Ослабляем только тот круг, под который
+  // попадает герой или лоток, чтобы за кнопкой был виден момент перехвата.
+  function controlOpacity(button) {
+    if (gameState !== GameState.PLAYING) return 1;
+    const radius = button.r || button.outerR;
+    const near = (x, y, margin) => inCircle(x, y, button.cx, button.cy, radius + margin);
+    if (near(player.x + player.size/2, player.y + player.size/2, FEEDBACK.playerVisualSize/2) ||
+        (owner.active && near(owner.x + owner.width/2, owner.y + owner.height/2, FEEDBACK.ownerVisualSize/2))) {
+      return 0.26;
+    }
+    return near(litterBox.x + litterBox.width/2, litterBox.y + litterBox.height/2, litterBox.width/2) ? 0.48 : 1;
+  }
+
   // ===== ОТРИСОВКА МОБИЛЬНЫХ КОНТРОЛОВ =====
   // Вызывается из draw() в renderer.js
   function drawTouchControls() {
     ctx.save();
 
     // --- Кнопка мьюта — всегда видна в правом верхнем углу ---
+    ctx.globalAlpha = controlOpacity(BTN_MUTE);
     ctx.beginPath();
     ctx.arc(BTN_MUTE.cx, BTN_MUTE.cy, BTN_MUTE.r, 0, Math.PI*2);
     ctx.fillStyle = muted ? "rgba(255,80,80,0.75)" : "rgba(30,30,30,0.60)";
@@ -182,6 +196,7 @@ if (IS_MOBILE) {
     ctx.fillText(muted ? "🔇" : "🔊", BTN_MUTE.cx, BTN_MUTE.cy + 9);
 
     if (gameState === GameState.PLAYING) {
+      ctx.globalAlpha = controlOpacity(BTN_PAUSE);
       ctx.beginPath();
       ctx.arc(BTN_PAUSE.cx, BTN_PAUSE.cy, BTN_PAUSE.r, 0, Math.PI*2);
       ctx.fillStyle = "rgba(30,30,30,0.60)";
@@ -195,6 +210,7 @@ if (IS_MOBILE) {
 
       // --- Джойстик ---
       // Внешнее кольцо
+      ctx.globalAlpha = controlOpacity(JOY);
       ctx.beginPath();
       ctx.arc(JOY.cx, JOY.cy, JOY.outerR, 0, Math.PI*2);
       ctx.fillStyle = "rgba(255,255,255,0.10)";
@@ -223,6 +239,7 @@ if (IS_MOBILE) {
       ctx.stroke();
 
       // --- Кнопка выстрела ---
+      ctx.globalAlpha = controlOpacity(BTN_SHOOT);
       ctx.beginPath();
       ctx.arc(BTN_SHOOT.cx, BTN_SHOOT.cy, BTN_SHOOT.r, 0, Math.PI*2);
       ctx.fillStyle = BTN_SHOOT.touchId !== null

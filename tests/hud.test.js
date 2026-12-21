@@ -121,6 +121,21 @@ describe('unified bottom HUD', () => {
     expect(chips[2][0] - chips[0][0] - chips[0][2]).toBeGreaterThanOrEqual(14);
   });
 
+  it('leaves room for the full panic stroke below three timers and beside the percentage', () => {
+    player.urge = 99;
+    speedBoostTimer = yarnFreezeTimer = catnipTimer = 600;
+    ctxMock.roundRect.mockClear();
+    drawUI();
+
+    const rects = ctxMock.roundRect.mock.calls;
+    const chips = rects.filter(([, , w, h]) => w === 64 && h === 24);
+    const [x, y, width] = rects.at(-1);
+    const [, percentX] = ctxMock.fillText.mock.calls.find(([text]) => text === '99%');
+    const chipBottom = chips[0][1] + chips[0][3] + 0.75;
+    expect(y - 1.5 - chipBottom).toBeGreaterThanOrEqual(12);
+    expect(percentX - 36 - (x + width + 1.5)).toBeGreaterThanOrEqual(16);
+  });
+
   it('keeps the same label contract in panic and only changes its icon/color', () => {
     player.urge = 80;
 

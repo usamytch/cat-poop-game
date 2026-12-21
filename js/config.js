@@ -281,7 +281,7 @@ const locationThemes = [
       {name:"Полуночное кафе",wall:"#3d3156",floor:"#276b6c",trim:"#f28f3b",accent:"#fff1c1",shadow:"rgba(18,18,38,0.40)",ui:"rgba(24,18,43,0.92)",object:"#70485f",detail:"#ffb55c"},
       {name:"Леденцовая кухня",wall:"#f7c3d3",floor:"#58b7ae",trim:"#c94766",accent:"#ffe47a",shadow:"rgba(58,32,65,0.26)",ui:"rgba(67,23,50,0.88)",object:"#bf5a72",detail:"#ffd166"},
     ],
-    decorations:["shelves","fridge","clock"],
+    decorations:["shelves","calendar","clock"],
     obstacleTypes:["table","fridge","stool","counter"],
     decorTypes:["food_spot"],
   },
@@ -323,6 +323,31 @@ const locationThemes = [
     decorTypes:["stone_patch"],
   },
 ];
+
+// Первую группу привязываем к зоне комнаты, вторую ставим ближе к стене.
+// Тип, смещение по x/y и размер в клетках. Промежутки внутри группы остаются свободны.
+const ROOM_GROUPS = {
+  hall: [
+    [["armchair",0,0,2,2], ["flowerPot",3,0,2,2]],
+    [["wardrobe",0,0,3,3], ["dresser",4,1,3,2]],
+  ],
+  bathroom: [
+    [["sink",0,1,2,2], ["cabinet",3,0,2,3]],
+    [["laundry",0,0,2,2], ["toilet",3,0,2,2]],
+  ],
+  kitchen: [
+    [["table",0,0,4,2], ["stool",1,2,1,1], ["stool",6,1,1,1]],
+    [["counter",0,1,4,2], ["fridge",5,0,2,3]],
+  ],
+  street: [
+    [["bench",0,1,4,2], ["tree",5,0,2,3]],
+    [["bush",0,0,3,2], ["crate",4,1,2,2]],
+  ],
+  country: [
+    [["woodpile",0,0,4,2], ["rockingChair",6,1,2,2]],
+    [["dresser",0,0,3,2], ["barrel",4,0,2,2]],
+  ],
+};
 
 // ===== КАТАЛОГ ПРЕПЯТСТВИЙ =====
 // wCells/hCells — размер в ячейках сетки (итоговый px = cells * GRID)

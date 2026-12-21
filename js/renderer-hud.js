@@ -22,7 +22,6 @@ function drawLitterBox() {
   const sandColor = isBasement ? "#3a2e1e" : "#d9b87a";
   const dotColor  = isBasement ? "rgba(15,10,5,0.60)"   : "rgba(120,80,30,0.22)";
   const sandShine = isBasement ? "rgba(80,65,45,0.20)"  : "rgba(255,245,200,0.30)";
-  const labelColor = isBasement ? "rgba(160,140,100,0.65)" : "#4a2800";
 
   ctx.save();
 
@@ -54,8 +53,11 @@ function drawLitterBox() {
   ctx.fillStyle = rimColor;
   ctx.beginPath(); ctx.roundRect(lx - 5, ly, lw + 10, 18, r); ctx.fill();
 
-  // Блик на ободке — только не в подвале
-  if (!isBasement) {
+  if (isBasement) {
+    ctx.strokeStyle = "#ffcf7e";
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.roundRect(lx, ly, lw, lh, r); ctx.stroke();
+  } else {
     ctx.fillStyle = "rgba(255,220,150,0.28)";
     ctx.beginPath(); ctx.roundRect(lx + 4, ly + 2, lw - 8, 6, 4); ctx.fill();
   }
@@ -134,13 +136,20 @@ function drawLitterBox() {
     ctx.restore();
     return;
   }
-  ctx.fillStyle = labelColor;
   setFont("bold 12px Arial");
   ctx.textAlign = "center";
-  const litterLabel = isPooping ? "" : isTutorialActive() && tutorialState.stage === 1 && !tutorialState.comboDone
-    ? "🔒 Сначала COMBO"
-    : "🐾 Лоток";
-  if (litterLabel) ctx.fillText(litterLabel,litterBox.x+litterBox.width/2,litterBox.y+litterBox.height+20);
+  if (!isPooping) {
+    // Подпись внутри лотка не перекрывает HUD на последнем ряду или проход в лабиринте.
+    const cx = litterBox.x + litterBox.width / 2;
+    const cy = litterBox.y + litterBox.height / 2 + 4;
+    const locked = isTutorialActive() && tutorialState.stage === 1 && !tutorialState.comboDone;
+    const litterLabel = locked ? "🔒 Сначала COMBO" : "🐾 Лоток";
+    const width = locked ? 138 : 64;
+    ctx.fillStyle = "#fff1ce";
+    ctx.beginPath(); ctx.roundRect(cx - width/2, cy - 12, width, 24, 8); ctx.fill();
+    ctx.fillStyle = "#49303a";
+    ctx.fillText(litterLabel, cx, cy + 4);
+  }
 
   ctx.restore();
 
@@ -214,16 +223,20 @@ function drawUI() {
   const contentLeft = IS_MOBILE ? 244 : dockX + 18;
   const contentRight = IS_MOBILE ? 970 : dockX + dockW - 18;
   const topY = dockY + 25;
+  const infoFont = IS_MOBILE ? "bold 17px Arial" : "bold 15px Arial";
 
+  // Тёмная подложка сохраняет контраст, цвет комнаты остаётся в верхнем слое.
+  ctx.fillStyle = "#302331";
+  ctx.beginPath(); ctx.roundRect(dockX, dockY, dockW, dockH, panelR); ctx.fill();
   ctx.fillStyle = panelColor;
   ctx.beginPath(); ctx.roundRect(dockX, dockY, dockW, dockH, panelR); ctx.fill();
   const hudFrame = getSelectedHudFrame();
   ctx.strokeStyle = hudFrame === "gold" ? "rgba(255,213,79,0.78)"
     : hudFrame === "danger" ? "rgba(255,82,120,0.82)"
-    : "rgba(255,255,255,0.12)";
+    : "rgba(255,232,186,0.36)";
   ctx.lineWidth = hudFrame === "classic" ? 1 : 2;
   ctx.beginPath(); ctx.roundRect(dockX+0.5, dockY+0.5, dockW-1, dockH-1, panelR); ctx.stroke();
-  ctx.fillStyle = p.accent || "rgba(255,255,255,0.25)";
+  ctx.fillStyle = p.detail || p.accent || "#ffdfac";
   ctx.globalAlpha = 0.42;
   ctx.beginPath(); ctx.roundRect(dockX+16, dockY+1, dockW-32, 2, 1); ctx.fill();
   ctx.globalAlpha = 1;
@@ -240,16 +253,16 @@ function drawUI() {
       ctx.fillText("🐱", infoX, topY+4);
     }
     ctx.fillStyle = "#fff";
-    setFont("bold 15px Arial");
+    setFont(infoFont);
     ctx.textAlign = "left";
-    ctx.fillText("×"+lives, infoX+26, topY);
-    infoX += 66;
+    ctx.fillText("×"+lives, infoX+32, topY);
+    infoX += 78;
     ctx.strokeStyle = "rgba(255,255,255,0.16)";
-    ctx.beginPath(); ctx.moveTo(infoX-12, dockY+13); ctx.lineTo(infoX-12, dockY+34); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(infoX-14, dockY+11); ctx.lineTo(infoX-14, dockY+31); ctx.stroke();
   }
 
   ctx.fillStyle = "#fff";
-  setFont("bold 15px Arial");
+  setFont(infoFont);
   ctx.textAlign = "left";
   const locationAlpha = levelMessageTimer > 0 ? 1 : 0.84;
   const progression = currentLevelProgression || getLevelProgression(level);
@@ -259,18 +272,18 @@ function drawUI() {
     ? "🎓 "+(tutorialState.stage+1)+"/3 · "+TUTORIAL_STAGES[tutorialState.stage].title
     : (currentLocation.icon || "📍")+" "+currentLocation.name+" · "+actLabel+" · Уровень "+level+
       (runMode === "campaign" ? "/"+RUN.campaignLevels : " ∞");
-  ctx.fillText(locationText, infoX, topY, IS_MOBILE && !tutorial ? 240 : 380);
+  ctx.fillText(locationText, infoX, topY, IS_MOBILE && !tutorial ? 230 : 380);
   ctx.globalAlpha = 1;
 
   if (!tutorial) {
     ctx.fillStyle = "#ffd54f";
-    setFont("bold 15px Arial");
+    setFont(infoFont);
     ctx.textAlign = "center";
     ctx.fillText("СЧЁТ  "+score, IS_MOBILE ? 620 : WORLD.width/2, topY, 104);
   }
 
   let effectX = 690;
-  const effectY = dockY + 10;
+  const effectY = dockY + 8;
   if (speedBoostTimer > 0) {
     _drawHudEffectChip(effectX, effectY, "🐟", Math.ceil(speedBoostTimer/60), "#4fc3f7");
     effectX += 80;
@@ -290,21 +303,22 @@ function drawUI() {
       : progression.modifier
         ? DIFF[difficulty].label+" · "+progression.modifier.label
         : DIFF[difficulty].label;
-  ctx.fillStyle = "rgba(255,255,255,0.68)";
+  ctx.fillStyle = "#f4e3cb";
   setFont("bold 13px Arial");
   ctx.textAlign = "right";
-  ctx.fillText(modeText, contentRight, topY);
+  const effectsRight = 690 + 2 * 80 + 64;
+  ctx.fillText(modeText, contentRight, topY, contentRight - effectsRight - 20);
 
   // Нижняя строка: отдельный label, полноширинный bar и стабильный процент.
-  const barY = dockY + 45;
-  const barH = 17;
-  const labelW = 116;
-  const percentW = 50;
+  const barY = dockY + 49;
+  const barH = 15;
+  const labelW = IS_MOBILE ? 128 : 116;
+  const percentW = IS_MOBILE ? 66 : 60;
   const barX = contentLeft + labelW;
   const barW = contentRight - percentW - barX;
 
-  ctx.fillStyle = panic ? "#ff6b6b" : "rgba(255,255,255,0.86)";
-  setFont("bold 14px Arial");
+  ctx.fillStyle = panic ? "#ffb59f" : "#fff1ce";
+  setFont(IS_MOBILE ? "bold 16px Arial" : "bold 14px Arial");
   ctx.textAlign = "left";
   ctx.fillText((panic ? "😱 " : "💩 ")+"ХОЧЕТСЯ", contentLeft, barY+13);
 
@@ -312,9 +326,9 @@ function drawUI() {
   ctx.beginPath(); ctx.roundRect(barX,barY,barW,barH,barH/2); ctx.fill();
 
   let barColor;
-  if (urgeRatio < 0.5)       barColor = "#66bb6a";
-  else if (urgeRatio < 0.75) barColor = "#ffa726";
-  else                        barColor = panic ? `hsl(${_now*0.5%60},100%,55%)` : "#ef5350";
+  if (urgeRatio < 0.5)       barColor = "#86c58a";
+  else if (urgeRatio < 0.75) barColor = "#f3bd61";
+  else                        barColor = "#ff785e";
 
   const fillW = barW * urgeRatio;
   if (fillW > 0) {
@@ -330,13 +344,13 @@ function drawUI() {
   ctx.beginPath(); ctx.moveTo(marker75X, barY+3); ctx.lineTo(marker75X, barY+barH-3); ctx.stroke();
 
   if (panic) {
-    ctx.strokeStyle = `rgba(255,50,50,${0.5+Math.sin(_now*0.015)*0.5})`;
+    ctx.strokeStyle = `rgba(255,186,122,${0.62+Math.sin(_now*0.015)*0.32})`;
     ctx.lineWidth = 3;
     ctx.beginPath(); ctx.roundRect(barX-2, barY-2, barW+4, barH+4, (barH+4)/2); ctx.stroke();
   }
 
-  ctx.fillStyle = panic ? "#ff8a80" : "#fff";
-  setFont("bold 14px Arial");
+  ctx.fillStyle = panic ? "#ffb59f" : "#fff";
+  setFont(IS_MOBILE ? "bold 16px Arial" : "bold 14px Arial");
   ctx.textAlign = "right";
   ctx.fillText(Math.floor(urgeRatio*100)+"%", contentRight, barY+13);
   ctx.textAlign = "left";
@@ -348,18 +362,25 @@ function drawLocationRuleBanner() {
     ctx.save();
     const alpha = Math.min(1, locationRuleState.kitchenBlockedPulse / 8);
     ctx.globalAlpha = alpha;
+    const center = clamp(player.x + player.size / 2, 98, WORLD.width - 98);
+    const top = player.y < 60 ? player.y + player.size + 16 : player.y - 44;
     ctx.fillStyle = "rgba(70,25,12,0.88)";
-    ctx.beginPath(); ctx.roundRect(player.x - 68, player.y - 42, 172, 28, 12); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(center - 86, top, 172, 28, 12); ctx.fill();
     ctx.fillStyle = "#ffe0a8";
     setFont("bold 12px Arial");
     ctx.textAlign = "center";
-    ctx.fillText("СНАЧАЛА СПРЯЧЬСЯ", player.x + player.size / 2, player.y - 23);
+    ctx.fillText("СНАЧАЛА СПРЯЧЬСЯ", center, top + 19);
     ctx.restore();
   }
 
   if (!shouldShowLocationRuleBanner()) return;
   const rule = currentLocation.rule;
   if (!rule) return;
+
+  // Не прячем кота или преследователя под подсказкой в первые секунды.
+  const behindBanner = (x, y) => x > 250 && x < 950 && y < 136;
+  if (behindBanner(player.x + player.size/2, player.y + player.size/2) ||
+      (owner.active && behindBanner(owner.x + owner.width/2, owner.y + owner.height/2))) return;
 
   const fadeIn = clamp((180 - levelMessageTimer) / 18, 0, 1);
   const fadeOut = clamp(levelMessageTimer / 24, 0, 1);

@@ -37,6 +37,9 @@ describe.skipIf(!enabled)("level generation Monte Carlo", () => {
       cases,
       invalid: 0,
       invalidRespawns: 0,
+      overlappingSweeps: 0,
+      incompleteKitchens: 0,
+      invalidCountryPhases: 0,
       unreachableBonuses: 0,
       reasons: {},
       invalidSamples: [],
@@ -108,6 +111,23 @@ describe.skipIf(!enabled)("level generation Monte Carlo", () => {
       result.reachableCells.push(report.reachableCells);
       result.criticalPassageWidthCells.push(report.criticalPassageWidthCells);
       if (report.location !== "basement") {
+        const sweeps = obstacles.map(ob => obstacleSweepCellRect(
+          ob.col, ob.row, ob.wCells, ob.hCells, ob.moving, ob.axis, ob.range
+        ));
+        if (sweeps.some((a, i) => sweeps.some((b, j) => i < j && _cellRectsOverlap(a, b)))) {
+          result.overlappingSweeps++;
+        }
+        if (report.location === "kitchen" &&
+            (!obstacles.some(ob => ob.type === "table" && !ob.moving) ||
+             !obstacles.some(ob => ob.type === "stool" && !ob.moving) ||
+             obstacles.filter(ob => ob.type === "fridge").length > 1)) {
+          result.incompleteKitchens++;
+        }
+        if (report.location === "country") {
+          _switchCountryPhase();
+          const other = buildLevelQualityReport(report.spawn.col, report.spawn.row);
+          if (!other.valid) result.invalidCountryPhases++;
+        }
         const obstacleCellCount = obstacles.reduce((sum, ob) => sum + ob.wCells * ob.hCells, 0);
         result.openObstacleCount.push(obstacles.length);
         result.openObstacleCellCount.push(obstacleCellCount);
@@ -122,6 +142,9 @@ describe.skipIf(!enabled)("level generation Monte Carlo", () => {
       cases: result.cases,
       invalid: result.invalid,
       invalidRespawns: result.invalidRespawns,
+      overlappingSweeps: result.overlappingSweeps,
+      incompleteKitchens: result.incompleteKitchens,
+      invalidCountryPhases: result.invalidCountryPhases,
       unreachableBonuses: result.unreachableBonuses,
       reasons: result.reasons,
       invalidSamples: result.invalidSamples,
@@ -147,6 +170,9 @@ describe.skipIf(!enabled)("level generation Monte Carlo", () => {
     expect(result.unreachableBonuses).toBe(0);
     expect(result.invalidRespawns).toBe(0);
     expect(result.invalid).toBe(0);
+    expect(result.overlappingSweeps).toBe(0);
+    expect(result.incompleteKitchens).toBe(0);
+    expect(result.invalidCountryPhases).toBe(0);
   }, 120000);
 
   // Run after the generation benchmark so audio mocks do not skew the timing.

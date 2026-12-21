@@ -59,8 +59,9 @@ const player = {
     });
     // Бонус-иконки над котом
     let iconX = cx - visualSize/2;
-    if (speedBoostTimer > 0) { drawEmoji("🐟", iconX+9,cy-visualSize/2-5,18); iconX+=22; }
-    if (yarnFreezeTimer > 0) drawEmoji("🧶",iconX+9,cy-visualSize/2-5,18);
+    const iconY = cy < 56 ? cy + visualSize/2 + 14 : cy - visualSize/2 - 14;
+    if (speedBoostTimer > 0) { drawEmoji("🐟", iconX+9,iconY,18); iconX+=22; }
+    if (yarnFreezeTimer > 0) drawEmoji("🧶",iconX+9,iconY,18);
   },
 
   update() {

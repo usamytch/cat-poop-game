@@ -197,11 +197,7 @@ function draw() {
     ctx.drawImage(_bgCanvas, 0, 0);
   } else {
     // Fallback если bgCanvas ещё не создан (первый кадр до generateLevel)
-    _drawBgTo(ctx);
-    _drawDecorTo(ctx);
-    for (const ob of obstacles) {
-      if (!ob.moving) _drawObstacleTo(ctx, ob);
-    }
+    _drawStaticSceneTo(ctx);
   }
 
   // Рисуем только движущиеся препятствия поверх статичного слоя

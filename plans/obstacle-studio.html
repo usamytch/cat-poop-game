@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <base href="../">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Кот тут был · Cat Poop Game</title>
+  <link rel="icon" href="favicon-32.png">
+  <style>
+    * { box-sizing:border-box }
+    :root { color-scheme:light; --ink:#352d34; --paper:#fffbef; --line:#cec4b0; --red:#ac412b }
+    body { margin:0; color:var(--ink); background:#eee9db; font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif }
+    main { max-width:1248px; padding:24px; margin:auto }
+    header,nav,.tools,.group,.caption { display:flex; flex-wrap:wrap; align-items:center; gap:16px }
+    header,.tools,.caption { justify-content:space-between }
+    header { margin:0 0 20px; padding-bottom:18px; border-bottom:2px solid }
+    h1,h2 { margin:0; letter-spacing:-.04em; line-height:1 }
+    h1 { font-size:clamp(29px,4vw,46px); font-weight:900; transform:rotate(-2deg) }
+    h2 { font-size:26px }
+    header img { width:52px; height:52px; object-fit:contain; transform:rotate(9deg) }
+    .stamp { font:700 12px/1.3 ui-monospace,monospace; text-transform:uppercase; letter-spacing:.1em; color:var(--red) }
+    a { color:var(--red); text-underline-offset:4px }
+    button,select { color:inherit; border:1px solid var(--line); background:var(--paper); border-radius:9px; font:inherit; font-weight:650; font-size:15px; padding:10px 15px; cursor:pointer }
+    button:hover,select:hover { border-color:currentColor }
+    button:focus-visible,select:focus-visible { outline:3px solid #197288; outline-offset:3px }
+    [aria-pressed=true] { color:#fff; background:var(--ink); border-color:var(--ink) }
+    nav button { background:none; border-color:transparent; font-size:17px }
+    nav [aria-pressed=true] { background:var(--red); border-color:var(--red) }
+    .tools { margin:16px 0 }
+    .group,nav { gap:12px }
+    label { cursor:pointer; font-size:15px; font-weight:600 }
+    input { width:16px; height:16px; accent-color:var(--red); vertical-align:-3px; margin-right:6px }
+    #gameCanvas { width:100%; display:block; border-radius:14px; outline:1px solid #36273629; box-shadow:0 5px 0 #38282622 }
+    .caption { margin-top:20px; font:600 13px/1.55 ui-monospace,monospace }
+    p { max-width:75ch; margin:16px 0; font-size:17px }
+    .plates { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px; margin:22px 0 32px }
+    figure { background:var(--paper); border-radius:12px; margin:0; padding:16px; text-align:center }
+    figure canvas { width:100%; display:block }
+    figcaption { padding-top:14px; font-weight:650 }
+    section { border-top:1px solid var(--line); margin-top:28px; padding-top:24px }
+    details { border-top:1px solid var(--line); padding:18px 0 }
+    summary { font-size:18px; font-weight:700; cursor:pointer }
+    li { margin:10px 0; max-width:84ch }
+    [hidden] { display:none !important }
+    @media(max-width:980px) { .plates { grid-template-columns:repeat(2,minmax(0,1fr)) } }
+    @media(max-width:510px) { .plates { grid-template-columns:1fr } }
+    @media(max-width:700px) {
+      main { padding:16px }
+      nav { display:grid; grid-template-columns:repeat(3,1fr) }
+      button,nav button,select { padding:10px 9px; font-size:14px }
+      .stamp { font-size:11px }
+      header img { width:38px; height:38px }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="group"><img src="cat.png" alt=""><h1>Кот тут был</h1></div>
+    <span class="stamp">Cat Poop Game &nbsp;/&nbsp; Атлас</span>
+  </header>
+  <nav id="rooms" aria-label="Локация"></nav>
+  <div class="tools">
+    <a href="index.html">Играть →</a>
+    <div class="group">
+      <label><input id="stress" type="checkbox">Паника и бонусы</label>
+      <label><input id="bounds" type="checkbox">Границы</label>
+      <label><input id="path" type="checkbox">Путь</label>
+      <button id="phase" hidden>Сменить фазу</button>
+      <button id="next">Другая карта ↻</button>
+    </div>
+  </div>
+  <canvas id="gameCanvas" aria-label="Статичный кадр уровня"></canvas>
+  <div class="caption"><span id="status" aria-live="polite"></span><span id="route"></span></div>
+  <p id="idea"></p>
+  <section>
+    <div class="tools">
+      <h2 id="plateTitle">Предметы</h2>
+      <div class="group">
+        <select id="size" aria-label="Размер предмета">
+          <option value="1">Обычный размер</option><option value="0">Минимум</option><option value="2">Максимум</option>
+        </select>
+        <label><input type="checkbox" id="mono">Без цвета</label>
+      </div>
+    </div>
+    <div class="plates" id="objects"></div>
+  </section>
+  <details id="reserve" hidden>
+    <summary>Подвальный реквизит из каталога, который генератор пока не ставит</summary>
+    <div class="plates" id="spares"></div>
+  </details>
+  <details>
+    <summary>Эскизы и сравнение с прежней Кухней</summary>
+    <p class="group"><a href="plans/obstacle-palette.svg">Векторный лист</a><a href="plans/obstacle-palette.png">Все комнаты в PNG</a><a href="plans/obstacle-kitchen.png">Кухня до и после в эскизе</a></p>
+  </details>
+  <details>
+    <summary>Как проверить карту</summary>
+    <ul>
+      <li>«Границы» показывает твёрдые прямоугольники. «Путь» ведёт от старта к доступной клетке у лотка с учётом размаха мебели. Хозяин может перехватить кота.</li>
+      <li>Генератор и рисунок взяты из игры. В атласе локация задана явно. Смена фазы показывает два устойчивых состояния Дачи.</li>
+      <li>«Паника и бонусы» показывает HUD с тремя таймерами, большим счётом и заполненной на 99% шкалой. Это стоп-кадр без звука и записи результатов.</li>
+    </ul>
+  </details>
+</main>
+<script src="js/config.js?v=21"></script>
+<script src="js/utils.js?v=11"></script>
+<script src="js/feedback.js?v=2"></script>
+<script src="js/particles.js?v=5"></script>
+<script src="js/bonuses.js?v=3"></script>
+<script src="js/pathfinding.js?v=2"></script>
+<script src="js/level.js?v=24"></script>
+<script src="js/location-rules.js?v=6"></script>
+<script src="js/player.js?v=13"></script>
+<script src="js/owner.js?v=17"></script>
+<script src="js/renderer-obstacles.js?v=2"></script>
+<script src="js/renderer-bg.js?v=16"></script>
+<script src="js/renderer-hud.js?v=29"></script>
+<script>
+// A frozen frame. Keep the game loop, audio, input, and persistence off this page.
+const difficulty = "normal", lives = 3, runMode = "endless", _now = Math.PI / 0.03;
+const GameState = { PLAYING: "playing" }, gameState = GameState.PLAYING;
+const getRunOwnerSpeedScale = () => 1, isTutorialActive = () => false;
+const getSelectedHudFrame = () => "classic", sndOwnerAlert = () => {};
+let level = 13, score = 0;
+
+const studies = [
+  {
+    maps:[[3,104],[1,17],[28,9]],
+    note:"Кресло и цветок образуют уголок для чтения. Ковёр работает как прямая для разгона. У кресла есть маленькая проблема с обивкой.",
+  },
+  {
+    maps:[[8,23],[6,33],[33,88]],
+    note:"За раковиной и шкафчиком читается одна стенка. Корзина с носком стоит чуть в стороне. Перед сухим ковриком нужен свободный выкат.",
+  },
+  {
+    maps:[[15,54],[12,21],[38,6]],
+    note:"Кто-то резко встал из-за стола. Один табурет задвинут, второй отлетел в сторону. Между ним и столом можно проскочить, а за столешницей потерять хозяина и задеть блюдо.",
+  },
+  {
+    maps:[[18,61],[16,17],[42,89]],
+    note:"Лавка и дерево обрамляют поляну. Под плотным кустом видна тёмная кромка. В высокой траве её нет, туда можно забежать и замереть.",
+  },
+  {
+    maps:[[23,77],[21,202],[48,2]],
+    note:"У часов на мебели две роли. На целой вещи они предупреждают о смене фазы, на растёкшейся показывают, где она вернётся. Четыре уголка обозначают будущую преграду.",
+  },
+  {
+    maps:[[14,34,"corridor"],[23,54,"dfs"],[39,17,"corridor"]],
+    note:"Одна кромка вдоль стены связывает кирпичи в лабиринт. В нишах у поворотов спрятаны пары находок. Мишка с машинкой помогает запомнить место, не выдавая путь к лотку.",
+  },
+];
+
+function frame(study, mapIndex, phase, stress) {
+  const [lvl,seed,maze] = study.maps[mapIndex];
+  level = lvl;
+  globalSeed = seed;
+  cheatLocationKey = maze ? "" : getLevelProgression(level).locationTheme.key;
+  cheatBasement = maze === "corridor";
+  cheatDfs = maze === "dfs";
+  resetLocationRuleState();
+  generateLevel();
+  const { spawn } = currentLevelQualityReport;
+  if (currentLocation.key === "country" && phase) {
+    locationRuleState.countryPhase = 1;
+    for (const ob of obstacles) if (ob.surrealRule) ob.ruleSolid = ob.surrealGroup === 1;
+    _rebuildCountryOccupancy();
+    rebuildBgLayer();
+    currentLevelQualityReport = buildLevelQualityReport(spawn.col,spawn.row);
+  }
+  resetFeedbackState();
+  owner.active = false;
+  if (level >= DIFF[difficulty].firstLvl) owner.activate();
+  player.urge = stress ? player.maxUrge * 0.99 : 0;
+  urgencyFeedbackStage = stress ? 3 : 0;
+  speedBoostTimer = yarnFreezeTimer = stress ? 300 : 0;
+  catnipTimer = stress ? 600 : 0;
+  score = stress ? 1234567 : 0;
+}
+
+function drawStudy(path, bounds) {
+  ctx.drawImage(_bgCanvas, 0, 0);
+  for (const ob of obstacles) if (ob.moving) drawObstacle(ob);
+  drawLocationRuleDynamic();
+  if (path && currentLevelQualityReport.path) {
+    ctx.save();
+    ctx.lineJoin = ctx.lineCap = "round";
+    ctx.beginPath();
+    for (const node of currentLevelQualityReport.path) {
+      const p = cellToPixelCenter(node.col,node.row);
+      ctx.lineTo(p.x,p.y);
+    }
+    ctx.lineWidth = 9; ctx.strokeStyle = "#342838ab"; ctx.stroke();
+    ctx.lineWidth = 4; ctx.strokeStyle = "#fff8a4"; ctx.setLineDash([6,10]); ctx.stroke();
+    ctx.restore();
+  }
+  drawLitterBox();
+  drawBonuses();
+  owner.draw();
+  player.draw();
+  if (bounds) {
+    ctx.save();
+    for (const ob of obstacles) if (isObstacleSolid(ob)) {
+      ctx.fillStyle = "#bb15552e"; ctx.fillRect(ob.x,ob.y,ob.width,ob.height);
+      ctx.strokeStyle = "#e81460"; ctx.lineWidth = 2;
+      ctx.strokeRect(ob.x+1,ob.y+1,ob.width-2,ob.height-2);
+    }
+    ctx.restore();
+  }
+  drawUI();
+}
+
+function makePlate(type, size, showBounds) {
+  const cat = obstacleCatalog[type];
+  const embedded = currentLocation.key === "basement" && currentLocation.obstacleTypes.includes(type);
+  const wall = type === "wall_h" || type === "wall_v";
+  const extent = ([min,max]) => size===1 ? Math.ceil((min+max)/2) : size===0 ? min : max;
+  const w = GRID*extent(cat.wCells), h = GRID*extent(cat.hCells);
+  const fig = document.createElement("figure");
+  const plate = document.createElement("canvas");
+  plate.width = 480; plate.height = 300;
+  const c = plate.getContext("2d");
+  const scale = Math.min(420/w,260/h,embedded ? 4 : 2);
+  c.translate(240,150);
+  c.scale(scale,scale);
+  c.translate(-w/2,-h/2);
+  const ob = { x:0, y:0, width:w, height:h, type, col:0, row:0, wCells:w/GRID, hCells:h/GRID };
+  if (wall || embedded) {
+    c.save();
+    c.translate(0,-WORLD.topPadding);
+    _drawMasonryTo(c,[ob]);
+    c.restore();
+    if (embedded) _drawDecorItemTo(c,{...ob,wallEmbed:true,drawStyle:type,embedVariant:0,rotation:-.08});
+  } else _drawObstacleTo(c,ob,OBSTACLE_CLUES[currentLocation.key] === type);
+  if (showBounds && !embedded) {
+    c.strokeStyle = "#db144f"; c.lineWidth = 2/scale; c.strokeRect(0,0,w,h);
+  }
+  const label = document.createElement("figcaption");
+  const name = wall ? (type === "wall_h" ? "Стена по горизонтали" : "Стена по вертикали") : cat.label;
+  label.textContent = name+" · "+w+"×"+h;
+  fig.append(plate,label);
+  return fig;
+}
+
+// Studio controls
+const byId = id => document.getElementById(id);
+let room = 2, sample = 0, alternate = false;
+locationThemes.forEach((theme,i) => {
+  const button = document.createElement("button");
+  button.textContent = theme.name;
+  button.onclick = () => { room=i; sample=0; alternate=false; refresh(); };
+  byId("rooms").append(button);
+});
+byId("next").onclick = () => { sample=(sample+1)%studies[room].maps.length; alternate=false; refresh(); };
+byId("phase").onclick = () => { alternate=!alternate; refresh(); };
+for (const control of ["size","bounds","path","mono","stress"]) byId(control).onchange = refresh;
+
+function refresh() {
+  const study = studies[room];
+  frame(study,sample,alternate,byId("stress").checked);
+  const bounds = byId("bounds").checked;
+  drawStudy(byId("path").checked,bounds);
+  [...byId("rooms").children].forEach((button,i) => button.setAttribute("aria-pressed",i===room));
+  byId("phase").hidden = currentLocation.key !== "country";
+  const maze = basementMode === "dfs" ? " · DFS" : basementMode ? " · Коридоры" : "";
+  byId("status").textContent = "Карта "+(sample+1)+"/3 · Уровень "+level+" · Seed "+globalSeed+maze;
+  const report = currentLevelQualityReport;
+  byId("route").textContent = "До лотка в клетках — "+report.pathLengthCells+
+    " · Доступно бонусов — "+report.reachableBonusCount+"/"+report.bonusCount;
+  byId("idea").textContent = study.note;
+  byId("plateTitle").textContent = currentLocation.name+" / "+(basementMode ? "Стены и находки" : "Препятствия");
+  const types = basementMode ? ["wall_h","wall_v",...currentLocation.obstacleTypes] : currentLocation.obstacleTypes;
+  const plate = type => makePlate(type,Number(byId("size").value),bounds);
+  byId("objects").replaceChildren(...types.map(plate));
+  byId("reserve").hidden = !basementMode;
+  if (basementMode) byId("spares").replaceChildren(...["pipe","crate_stack","barrel_stack","chain"].map(plate));
+  for (const item of [canvas,byId("objects"),byId("spares")]) {
+    item.style.filter = byId("mono").checked ? "grayscale(1)" : "";
+  }
+}
+window.addEventListener("load",refresh);
+</script>
+</body>
+</html>

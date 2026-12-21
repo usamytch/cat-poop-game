@@ -111,8 +111,13 @@ function _markCountryRuleObstacles(maxMarked) {
   const available = obstacles.filter(ob => !ob.moving);
   const selected = [];
 
-  // Start with the largest readable silhouette, then spread the remaining
-  // phase objects across the room instead of taking generation order.
+  // У поленницы и кресла разные фазы. Между ними всегда есть обход.
+  if (maxMarked >= 2 && available[0]?.type === "woodpile" && available[1]?.type === "rockingChair") {
+    selected.push(...available.splice(0, 2));
+  }
+  // Остальные часы распределяем по комнате. Комод с носком остаётся ориентиром.
+  const dresser = available.findIndex(ob => ob.type === "dresser");
+  if (dresser >= 0 && available.length + selected.length > maxMarked) available.splice(dresser, 1);
   while (selected.length < maxMarked && available.length > 0) {
     let bestIndex = 0;
     let bestScore = -Infinity;
@@ -391,23 +396,6 @@ function updateLocationRule() {
     locationRuleState.countryPhaseTicks--;
     if (locationRuleState.countryPhaseTicks <= 0) _switchCountryPhase();
   }
-}
-
-function locationRuleCellReserved(col, row) {
-  if (locationRuleState.key === "kitchen") {
-    for (const d of decorItems) {
-      if (d.ruleKind !== "kitchenFood" || d.ruleConsumed) continue;
-      if (col >= d.col && col < d.col + d.wCells && row >= d.row && row < d.row + d.hCells) return true;
-    }
-  } else if (locationRuleState.key === "country") {
-    // Бонус не должен оказаться внутри мебели, которая сейчас расплавлена,
-    // но станет твёрдой на следующей музыкальной фазе.
-    for (const ob of obstacles) {
-      if (!ob.surrealRule) continue;
-      if (col >= ob.col && col < ob.col + ob.wCells && row >= ob.row && row < ob.row + ob.hCells) return true;
-    }
-  }
-  return false;
 }
 
 function shouldShowLocationRuleBanner() {

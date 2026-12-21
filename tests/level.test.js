@@ -120,6 +120,82 @@ function expectBoundedFreeRunsAtLeast(getFree, length, minRun, label) {
 }
 
 // ---------------------------------------------------------------------------
+describe('room composition', () => {
+  it('keeps the primary group, its passages and the full motion envelope clear', () => {
+    for (const [i, theme] of getNormalLocationThemes().entries()) {
+      for (const seed of [1, 21, 54, 77, 104]) {
+        level = i * 5 + 5 + (seed % 2) * 25;
+        globalSeed = seed;
+        cheatLocationKey = theme.key;
+        generateLevel();
+
+        const group = ROOM_GROUPS[theme.key];
+        expect(obstacles.slice(0, group[0].length).map(o => o.type)).toEqual(group[0].map(piece => piece[0]));
+        const sweeps = obstacles.map(movingSweepRect);
+        for (const [index, sweep] of sweeps.entries()) {
+          expect(sweeps.slice(index + 1).some(other => rectsOverlapCells(sweep, other))).toBe(false);
+          expect(rectsOverlapCells(sweep, currentSpawnSafetyRect())).toBe(false);
+          expect(rectsOverlapCells(sweep, litterMarginRect())).toBe(false);
+          expect(decorItems.some(zone => rectsOverlapCells(sweep, zone))).toBe(false);
+        }
+        if (theme.key === 'kitchen') {
+          const [table, tucked, loose] = obstacles;
+          expect(tucked.row).toBe(table.row + table.hCells);
+          expect(tucked.col).toBeGreaterThan(table.col);
+          expect(tucked.col).toBeLessThan(table.col + table.wCells - 1);
+          const aisle = Math.max(loose.col - table.col - table.wCells, table.col - loose.col - loose.wCells);
+          expect(aisle).toBe(2);
+          expect(obstacles.filter(o => o.type === 'fridge').length).toBeLessThanOrEqual(1);
+        } else if (theme.key === 'country') {
+          expect(obstacles.slice(0, 2).map(o => o.surrealGroup)).toEqual([0, 1]);
+        }
+      }
+    }
+  });
+
+  it('keeps bonuses accessible after the furniture switches on the four regression maps', () => {
+    level = 25;
+    for (const [seed, mode] of [[1846789985, 'normal'], [2143122426, 'normal'], [744013330, 'chaos'], [210847743, 'chaos']]) {
+      globalSeed = seed;
+      difficulty = mode;
+      generateLevel();
+      const { spawn } = currentLevelQualityReport;
+      expect(currentLocation.key).toBe('country');
+      expect(currentLevelQualityReport.valid).toBe(true);
+      _switchCountryPhase();
+      expect(buildLevelQualityReport(spawn.col, spawn.row).reasons).toEqual([]);
+    }
+  });
+
+  it('keeps the basement goal outside the banner without accepting a dead-end entrance', () => {
+    level = 1;
+    difficulty = 'chaos';
+    globalSeed = 1133850999;
+    cheatDfs = true;
+    generateLevel();
+    expect(basementMode).toBe('dfs');
+    expect(currentLevelQualityReport.reasons).toEqual([]);
+    const banner = pixelRectToCellRect(290, 14, 620, 82, 1);
+    expect(rectsOverlapCells(_currentLitterCellRect(), banner)).toBe(false);
+  });
+
+  it('places adjacent keepsakes in distinct wall cells in both mazes', () => {
+    level = 25;
+    for (const mode of ['corridor', 'dfs']) {
+      cheatDfs = mode === 'dfs';
+      cheatBasement = !cheatDfs;
+      generateLevel();
+      const finds = decorItems.filter(d => d.wallEmbed);
+      expect(new Set(finds.map(d => cellKey(d.col, d.row))).size).toBe(finds.length);
+      expect(finds.slice(0, 2).map(d => d.type)).toEqual(['teddyBear', 'toyCar']);
+      for (let i = 1; i < finds.length; i += 2) {
+        const a = finds[i - 1], b = finds[i];
+        expect(Math.abs(a.col - b.col) + Math.abs(a.row - b.row)).toBe(1);
+      }
+    }
+  });
+});
+
 describe('generateLevel()', () => {
   it('obstacles array is not empty after generation', () => {
     generateLevel();

@@ -681,7 +681,7 @@ const owner = {
     // ===== ЗНАК НАД ГОЛОВОЙ =====
     const cx = this.x + this.width / 2;
     const bounce = Math.sin(_now / 180) * 3;
-    const cy = this.y - 10;
+    const cy = this.y < 42 ? this.y + this.height + 38 : this.y - 10;
     let signal = "";
     let signalColor = "#fff";
     if (catnipTimer > 0 || yarnFreezeTimer > 0) signal = "😵";
