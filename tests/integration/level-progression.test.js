@@ -3,58 +3,42 @@
 // Level advance via litter box, owner activation
 // ==========================================
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
-import { loadGame } from '../setup.js';
+import { loadGame, resetPlayingState } from '../setup.js';
 
 beforeAll(() => {
   loadGame();
 });
 
-function resetForLevel() {
-  obstacles.length = 0;
-  poops.length = 0;
-  comboCount = 0;
-  comboTimer = 0;
-  comboPopups.length = 0;
-  overlayParticles.length = 0;
-  score = 0;
-  level = 1;
-  difficulty = 'normal';
-  lives = 3;
-  setTestGameState('playing');
-  player.x = 100;
-  player.y = 300;
+beforeEach(() => {
+  resetPlayingState();
   player.urge = 10;
-  // Use real sizes from entities — do not hardcode
-  player.speed = 3.9;
-  player.pooping = false;
-  player.poopTimer = 0;
-  owner.active = false;
-  owner.fleeTimer = 0;
-  owner.facePoops = [];
-  owner.poopHits = 0;
-  speedBoostTimer = 0;
-  yarnFreezeTimer = 0;
-  shootCooldown = 0;
-  panicShake = 0;
-  alarmTimer = 0;
-  poopProgress = 0;
-  isPooping = false;
-  bonuses.length = 0;
-  overlayTimer = 0;
-  lifeLostTimer = 0;
-  lifeLostReason = '';
-  levelMessageTimer = 0;
-  // Place litter box at player position for easy testing
   litterBox.x = player.x;
   litterBox.y = player.y;
-  litterBox.width = 92;
-  litterBox.height = 62;
-}
-
-beforeEach(resetForLevel);
+});
 
 // ---------------------------------------------------------------------------
 describe('Level progression via litter box', () => {
+  it.each([1, 5, 25])('ends the tick and clears shots when leaving level %i', completed => {
+    level = completed;
+    player.urge = 50;
+    poopProgress = DIFF.normal.poopTime - 1;
+    shootPoop();
+    expect(poops).toHaveLength(1);
+    update();
+    expect(poops).toHaveLength(0);
+    expect(score).toBe(4 + completed);
+    expect(player.urge).toBeCloseTo(20 + DIFF.normal.urgeRate * getUrgeScale(completed) / 60);
+    if (completed % ACT.length === 0) {
+      expect(gameState).toBe('actComplete');
+      chooseActHabit(0);
+    }
+    expect(gameState).toBe('playing');
+    expect(level).toBe(completed + 1);
+    expect(levelMessageTimer).toBe(180);
+    expect(owner.moveProgress).toBe(0);
+    expect(poops).toHaveLength(0);
+  });
+
   it('standing on litter box for poopTime frames → level advances', () => {
     const poopTime = DIFF.normal.poopTime;
     const startLevel = level;
@@ -99,15 +83,12 @@ describe('Level progression via litter box', () => {
     expect(sentinel).toBeUndefined();
   });
 
-  it('owner.activate() is called after level advance', () => {
-    // On level 1 normal, owner should become active after advance to level 2
-    difficulty = 'normal'; // firstLvl = 2, so owner becomes active after level 1 → 2
-    level = 1;
+  it('activates the owner when Normal advances to level 2', () => {
+    expect(owner.active).toBe(false);
     poopProgress = DIFF.normal.poopTime - 1;
     player.update();
-    // After advance to level 2, owner.activate() was called
-    // owner.active depends on new level vs firstLvl
-    expect(typeof owner.active).toBe('boolean');
+    expect(level).toBe(2);
+    expect(owner.active).toBe(true);
   });
 
   it('on level diff.firstLvl (normal=2): owner is active from level 2', () => {

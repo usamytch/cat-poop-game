@@ -2,70 +2,13 @@
 // player.test.js — player object: urge, accident, litter box, panic, bonuses
 // ==========================================
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
-import { loadGame } from './setup.js';
+import { loadGame, resetPlayingState } from './setup.js';
 
 beforeAll(() => {
   loadGame();
 });
 
-function resetCommon() {
-  globalSeed = 0;
-  obstacles.length = 0;
-  poops.length = 0;
-  comboPopups.length = 0;
-  comboCount = 0;
-  comboTimer = 0;
-  speedBoostTimer = 0;
-  yarnFreezeTimer = 0;
-  shootCooldown = 0;
-  panicShake = 0;
-  alarmTimer = 0;
-  panicFlashAlpha = 0;
-  panicFlashTimer = 0;
-  score = 0;
-  lives = 3;
-  level = 1;
-  difficulty = 'normal';
-  setTestGameState('playing');
-  overlayTimer = 0;
-  lifeLostTimer = 0;
-  lifeLostReason = '';
-  player.x = 100;
-  player.y = 300;
-  player.urge = 0;
-  // Не хардкодим размеры — берём из игрового объекта
-  player.speed = 3.9;
-  player.pooping = false;
-  player.poopTimer = 0;
-  owner.x = 800;
-  owner.y = 300;
-  owner.active = false;
-  owner.speed = 1.0;
-  owner.fleeTimer = 0;
-  owner.fleeTarget = null;
-  owner.poopHits = 0;
-  owner.facePoops = [];
-  owner.stuckTimer = 0;
-  owner.stuckNudge = null;
-  owner.lastX = owner.x;
-  owner.lastY = owner.y;
-  owner.driftAngle = 0;
-  owner.driftTimer = 0;
-  owner.hesitateTimer = 0;
-  owner.shotReactTimer = 0;
-  owner.path = [];
-  owner.pathTimer = 0;
-  poopProgress = 0;
-  isPooping = false;
-  bonuses.length = 0;
-  // Reset litterBox to a safe position far from player
-  litterBox.x = 900;
-  litterBox.y = 400;
-  litterBox.width = 92;
-  litterBox.height = 62;
-}
-
-beforeEach(resetCommon);
+beforeEach(resetPlayingState);
 
 // ---------------------------------------------------------------------------
 describe('entity sizes — grid compatibility', () => {

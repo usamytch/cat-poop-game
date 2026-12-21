@@ -3,93 +3,18 @@
 // Repeatable play-feel scenarios for core game loops.
 // ==========================================
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
-import { loadGame } from '../setup.js';
+import { loadGame, resetPlayingState, hitOwner } from '../setup.js';
 
 beforeAll(() => {
   loadGame();
 });
 
-function resetPlayFeel() {
-  globalSeed = 0;
-  obstacles.length = 0;
-  occupiedCells.clear();
-  poops.length = 0;
-  comboPopups.length = 0;
-  bonuses.length = 0;
-  score = 0;
+beforeEach(() => {
+  resetPlayingState();
   level = 3;
-  lives = 3;
-  difficulty = 'normal';
-  setTestGameState('playing');
-  basementMode = '';
-
-  player.x = 100;
-  player.y = 300;
-  player.urge = 0;
-  player.speed = 3.9;
-  player.pooping = false;
-  player.poopTimer = 0;
-
-  owner.x = 800;
-  owner.y = 300;
   owner.active = true;
   owner.speed = 2.0;
-  owner.fleeTimer = 0;
-  owner.fleeTarget = null;
-  owner.poopHits = 0;
-  owner.facePoops = [];
-  owner.hesitateTimer = 0;
-  owner.shotReactTimer = 0;
-  owner.awarenessState = 'guard';
-  owner.lastKnownTarget = null;
-  owner.heardTarget = null;
-  owner.memoryTimer = 0;
-  owner.searchTimer = 0;
-  owner.heardTimer = 0;
-  owner.hitReactTimer = 0;
-  owner.hitReactStage = 0;
-  owner.path = [];
-  owner.pathTimer = 0;
-  owner.currentNode = null;
-  owner.nextNode = null;
-  owner.moveProgress = 0;
-  owner.segmentLength = GRID;
-  owner.nodeQueue = [];
-  owner.lastRepathGoalCell = null;
-  owner.facingX = 1;
-  owner.facingY = 0;
-
-  comboCount = 0;
-  comboTimer = 0;
-  speedBoostTimer = 0;
-  yarnFreezeTimer = 0;
-  catnipTimer = 0;
-  shootCooldown = 0;
-  panicShake = 0;
-  alarmTimer = 0;
-  poopProgress = 0;
-  isPooping = false;
-
-  litterBox.x = 900;
-  litterBox.y = 400;
-  litterBox.width = 92;
-  litterBox.height = 62;
-}
-
-function hitOwner() {
-  poops.push({
-    x: owner.x + owner.width / 2,
-    y: owner.y + owner.height / 2,
-    dx: 0,
-    dy: 0,
-    r: 10,
-    alive: true,
-    trail: [],
-  });
-  updatePoops();
-}
-
-beforeEach(resetPlayFeel);
+});
 
 describe('play-feel regression scenarios', () => {
   it('open-level chase makes steady progress without excessive facing churn', () => {

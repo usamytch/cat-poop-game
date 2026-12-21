@@ -96,6 +96,30 @@ describe('tutorial fixed stages', () => {
 });
 
 describe('tutorial progression and isolation', () => {
+  it.each(['finish', 'accident', 'caught'])('starts a fresh checkpoint on the next tick after %s', outcome => {
+    startTutorial();
+    if (outcome === 'finish') {
+      player.x = litterBox.x;
+      player.y = litterBox.y;
+      poopProgress = DIFF.normal.poopTime - 1;
+    } else {
+      loadTutorialStage(2);
+      if (outcome === 'accident') player.urge = 99.99;
+      else {
+        player.x = owner.x;
+        player.y = owner.y;
+      }
+    }
+    update();
+    expect(tutorialState.stage).toBe(outcome === 'finish' ? 1 : 2);
+    expect(tutorialState.retries).toBe(outcome === 'finish' ? 0 : 1);
+    expect(tutorialState.stageTicks).toBe(0);
+    expect(urgencyFeedbackStage).toBe(0);
+    expect(lives).toBe(3);
+    update();
+    expect(tutorialState.stageTicks).toBe(1);
+  });
+
   it('retries the current checkpoint without spending a life or writing stats', () => {
     startTutorial();
     loadTutorialStage(1);

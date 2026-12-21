@@ -34,7 +34,7 @@ describe('DIFF — difficulty modes', () => {
 
   const requiredFields = [
     'urgeRate', 'baseSpd', 'spdPerLvl', 'maxSpd', 'firstLvl', 'poopTime',
-    'hitUrgeReduce', 'shootUrgeReduce', 'chaseMemory', 'searchDuration',
+    'hitUrgeReduce', 'repathMinDist', 'chaseMemory', 'searchDuration',
     'heardDuration', 'comboFleeMin', 'comboFleeMax',
   ];
   for (const mode of ['normal', 'chaos']) {
@@ -63,16 +63,6 @@ describe('DIFF — difficulty modes', () => {
     expect(DIFF.normal.hitUrgeReduce).toBeGreaterThan(DIFF.chaos.hitUrgeReduce);
   });
 
-  it('shootUrgeReduce is >= 0 for all modes', () => {
-    expect(DIFF.normal.shootUrgeReduce).toBeGreaterThanOrEqual(0);
-    expect(DIFF.chaos.shootUrgeReduce).toBeGreaterThanOrEqual(0);
-  });
-
-  it('misses give no urge reduction in either scored mode', () => {
-    expect(DIFF.normal.shootUrgeReduce).toBe(0);
-    expect(DIFF.chaos.shootUrgeReduce).toBe(0);
-  });
-
   it('normal.maxSpd === 4.5', () => {
     expect(DIFF.normal.maxSpd).toBe(4.5);
   });
@@ -85,23 +75,6 @@ describe('DIFF — difficulty modes', () => {
     expect(DIFF.normal.maxSpd).toBeGreaterThan(DIFF.normal.baseSpd);
     expect(DIFF.chaos.maxSpd).toBeGreaterThan(DIFF.chaos.baseSpd);
   });
-});
-
-// ---------------------------------------------------------------------------
-describe('DIFF — balance: urge reduction vs urge growth per cooldown', () => {
-  // Промах не лечит ни в одном режиме; облегчение подтверждает только hit.
-  it('chaos: shootUrgeReduce === 0', () => {
-    expect(DIFF.chaos.shootUrgeReduce).toBe(0);
-  });
-
-  it('normal: shootUrgeReduce === 0', () => {
-    expect(DIFF.normal.shootUrgeReduce).toBe(0);
-  });
-
-  it('normal: hitUrgeReduce is a positive number (shooting reduces urge)', () => {
-    expect(DIFF.normal.hitUrgeReduce).toBeGreaterThan(0);
-  });
-
 });
 
 // ---------------------------------------------------------------------------

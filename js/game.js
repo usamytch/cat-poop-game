@@ -128,7 +128,6 @@ function getActHabitCardTargets(count = 3) {
 
 const SCREEN_UI_LAYOUT = {
   actContinue: { type:"actContinue", x:410, y:350, w:380, h:64 },
-  actHabits: getActHabitCardTargets(3),
   pauseResume: { type:"resume", x:430, y:480, w:340, h:60 },
   pauseExitTutorial: { type:"exitTutorial", x:470, y:556, w:260, h:56 },
   lifeLostContinue: { type:"respawn", x:430, y:478, w:340, h:60 },
@@ -170,10 +169,6 @@ function _startMenuTargetId(target) {
   if (target.key) return target.type + ":" + target.key;
   if (Number.isInteger(target.index)) return target.type + ":" + target.index;
   return target.type;
-}
-
-function _isStartMenuTargetEnabled(target) {
-  return !!target;
 }
 
 function _canvasPointFromMouse(event) {
@@ -223,7 +218,7 @@ function getScreenUiTargetAt(x, y) {
 
 function isScreenUiTargetEnabled(target) {
   if (!target) return false;
-  if (gameState === GameState.START) return _isStartMenuTargetEnabled(target);
+  if (gameState === GameState.START) return true;
   if (target.type === "habit") return !!currentHabitChoices[target.index];
   return true;
 }
@@ -515,6 +510,17 @@ document.addEventListener("visibilitychange", () => {
 });
 
 // ===== СТАРТ ИГРЫ =====
+function resetPlayerForLife() {
+  player.urge = 0;
+  player.visualMotion = 0; player.visualDirX = 1;
+  clearLevelVisualEffects();
+  _resetTransientRunEffects();
+  panicShake = 0; alarmTimer = 0;
+  panicFlashAlpha = 0; panicFlashTimer = 0;
+  poopProgress = 0; isPooping = false; litterCueStep = -1;
+  resetFeedbackState();
+}
+
 function startGame(seedOverride = null, replayScenario = null) {
   sessionTelemetry.reset();
   clearInputState();
@@ -522,19 +528,11 @@ function startGame(seedOverride = null, replayScenario = null) {
     ? seedOverride & 0x7FFFFFFF
     : Date.now() & 0x7FFFFFFF;
   score = 0; level = 1; lives = 3;
+  lifeLostReason = ""; lifeLostTimer = 0;
   difficulty = gameMode === "chaos" ? "chaos" : "normal";
   resetRunProgress();
-  player.urge = 0; player.pooping = false; player.poopTimer = 0;
-  player.visualMotion = 0; player.visualDirX = 1; player.visualDirY = 0;
-  poops.length = 0; overlayParticles.length = 0; comboPopups.length = 0; pawTrails.length = 0;
-  comboCount = 0; comboTimer = 0;
+  resetPlayerForLife();
   lastDir.x = 1; lastDir.y = 0;
-  speedBoostTimer = 0; yarnFreezeTimer = 0;
-  shootCooldown = 0; panicShake = 0; alarmTimer = 0;
-  panicFlashAlpha = 0; panicFlashTimer = 0;
-  puddleAlpha = 0;
-  poopProgress = 0; isPooping = false; litterCueStep = -1;
-  resetFeedbackState();
   pausedFromState = null; pauseReason = "";
   simulationTimeMs = 0;
   resetSimulationClock();
@@ -562,21 +560,41 @@ function startGame(seedOverride = null, replayScenario = null) {
   startMelody();
 }
 
-// ===== ВОЗОБНОВЛЕНИЕ ПОСЛЕ ПОТЕРИ ЖИЗНИ =====
+// ===== ПОТЕРЯ ЖИЗНИ И ВОЗОБНОВЛЕНИЕ =====
+function loseLife(reason) {
+  if (tutorialHandleFailure()) return;
+
+  lifeLostReason = reason;
+  if (reason === "accident") {
+    stats.totalAccidents++;
+    spawnPuddle(player.x + player.size / 2, player.y + player.size / 2);
+  } else {
+    stats.totalCaught++;
+  }
+  stats.update(score, level);
+  stopMelody();
+  lives--;
+  recordRunLifeLost();
+  if (lives === 0) {
+    const outcome = reason === "accident" ? GameState.ACCIDENT : GameState.CAUGHT;
+    setGameState(outcome, { reason, lives });
+    overlayTimer = 0;
+  } else {
+    setGameState(GameState.LIFE_LOST, { reason, lives });
+    lifeLostTimer = 150;
+  }
+  if (reason === "caught") sndHit();
+  if (lives === 0) sndLose();
+  else sndLifeLost();
+}
+
 function respawnPlayer() {
-  const b = getPlayBounds();
-  player.x = b.left + 60;
-  player.y = b.top + (b.bottom - b.top) / 2 - player.size / 2;
-  player.urge = 0; player.pooping = false; player.poopTimer = 0;
-  player.visualMotion = 0; player.visualDirX = 1; player.visualDirY = 0;
-  poops.length = 0; pawTrails.length = 0;
-  comboCount = 0; comboTimer = 0;
-  speedBoostTimer = 0; yarnFreezeTimer = 0;
-  shootCooldown = 0; panicShake = 0; alarmTimer = 0;
-  panicFlashAlpha = 0; panicFlashTimer = 0;
-  puddleAlpha = 0;
-  poopProgress = 0; isPooping = false; litterCueStep = -1;
-  resetFeedbackState();
+  const pos = findRespawnPosition();
+  if (!pos) return;
+  player.x = pos.x;
+  player.y = pos.y;
+  resetPlayerForLife();
+  resetLocationPlayerState();
   owner.activate();
   sndMeow();
   setGameState(GameState.PLAYING, { reason: "respawn" });
@@ -606,9 +624,10 @@ function update() {
   updateFeedbackTimers();
   simulationTimeMs += SIMULATION_STEP_MS;
   applyReplayScenarioInputs();
-  player.update();
+  // true завершает такт даже при смене комнаты или чекпойнта внутри PLAYING.
+  if (player.update()) return;
   updateLocationRule();
-  owner.update();
+  if (owner.update()) return;
   updatePoops();
   updateBonuses();
   updateObstacles();

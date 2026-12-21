@@ -1,6 +1,29 @@
 // ==========================================
-// UTILS — pure helper functions
+// UTILS — shared helpers
 // ==========================================
+
+function createSaveSlot(key) {
+  let value = null;
+  let writable = true;
+  try {
+    value = localStorage.getItem(key);
+  } catch {
+    // Не затираем существующее сохранение, если прочитать его не удалось.
+    writable = false;
+  }
+  return {
+    get value() { return value; },
+    write(next) {
+      value = next;
+      if (!writable) return;
+      try {
+        localStorage.setItem(key, next);
+      } catch {
+        // При нехватке места оставляем прогресс в памяти до следующей записи.
+      }
+    },
+  };
+}
 
 function createRng(seed) {
   let v = seed % 2147483647; if (v <= 0) v += 2147483646;

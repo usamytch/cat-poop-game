@@ -1,7 +1,7 @@
 // Offline only: CPG_MONTE_CARLO=1 npx vitest run tests/level-quality.monte-carlo.test.js
 import { describe, it, expect, beforeAll } from "vitest";
 import { performance as nodePerformance } from "node:perf_hooks";
-import { loadGame } from "./setup.js";
+import { loadGame, resetGameState } from "./setup.js";
 
 const enabled = process.env.CPG_MONTE_CARLO === "1";
 
@@ -29,12 +29,14 @@ function summarize(values) {
 
 describe.skipIf(!enabled)("level generation Monte Carlo", () => {
   it("validates 10,000 stratified run seeds and prints distributions", () => {
+    resetGameState();
     const cases = Number(process.env.CPG_MONTE_CARLO_CASES || 10000);
     const levels = [1, 5, 6, 10, 11, 15, 20, 25, 35, 55];
     const modes = ["normal", "chaos"];
     const result = {
       cases,
       invalid: 0,
+      invalidRespawns: 0,
       unreachableBonuses: 0,
       reasons: {},
       invalidSamples: [],
@@ -66,6 +68,10 @@ describe.skipIf(!enabled)("level generation Monte Carlo", () => {
       const started = nodePerformance.now();
       generateLevel();
       result.generationMs.push(nodePerformance.now() - started);
+
+      const spawn = findRespawnPosition();
+      if (!spawn || spawn.x !== player.x || spawn.y !== player.y ||
+          hitsObstacles(playerRect(spawn.x, spawn.y))) result.invalidRespawns++;
 
       const report = currentLevelQualityReport;
       if (!report.valid) {
@@ -115,6 +121,7 @@ describe.skipIf(!enabled)("level generation Monte Carlo", () => {
     const summary = {
       cases: result.cases,
       invalid: result.invalid,
+      invalidRespawns: result.invalidRespawns,
       unreachableBonuses: result.unreachableBonuses,
       reasons: result.reasons,
       invalidSamples: result.invalidSamples,
@@ -138,6 +145,29 @@ describe.skipIf(!enabled)("level generation Monte Carlo", () => {
     console.log("LEVEL_QUALITY_MONTE_CARLO=" + JSON.stringify(summary));
 
     expect(result.unreachableBonuses).toBe(0);
+    expect(result.invalidRespawns).toBe(0);
     expect(result.invalid).toBe(0);
   }, 120000);
+
+  // Run after the generation benchmark so audio mocks do not skew the timing.
+  it("respawns without collisions on all 700 audit maps and the following tick", () => {
+    let collisions = 0;
+    let nextTickCollisions = 0;
+    for (const mapLevel of [2, 6, 9, 15, 20, 25, 55]) {
+      for (let seed = 1; seed <= 100; seed++) {
+        resetGameState();
+        level = mapLevel;
+        globalSeed = seed;
+        generateLevel();
+        setTestGameState("lifeLost");
+        respawnPlayer();
+        if (hitsObstacles(playerRect())) collisions++;
+        update();
+        if (hitsObstacles(playerRect())) nextTickCollisions++;
+        expect(gameState, "level=" + level + " seed=" + seed).toBe("playing");
+      }
+    }
+    stopMelody();
+    expect({ collisions, nextTickCollisions }).toEqual({ collisions: 0, nextTickCollisions: 0 });
+  }, 30000);
 });

@@ -674,7 +674,8 @@ class SessionTelemetry {
     const reason = transition.metadata.reason || "";
     this._appendEvent(tick, "stateChanged", { from: transition.from, to: transition.to, reason });
 
-    if (transition.to === "lifeLost" || transition.to === "caught" || transition.to === "accident") {
+    if (transition.from === "playing" &&
+        (transition.to === "lifeLost" || transition.to === "caught" || transition.to === "accident")) {
       const cause = reason === "caught" || reason === "accident" ? reason : "other";
       this.summary.lifeLosses.total++;
       this.summary.lifeLosses[cause]++;
@@ -724,6 +725,6 @@ function installSessionTelemetryRuntime(target = globalThis, limits) {
   }
 
   loadClassicScript("js/game-event-handlers.js?v=1")
-    .then(() => loadClassicScript("js/game.js?v=26"))
+    .then(() => loadClassicScript("js/game.js?v=28"))
     .catch(error => console.error("[FILE BOOTSTRAP]", error));
 })(globalThis.__CPG_FILE_RUNTIME__, globalThis);

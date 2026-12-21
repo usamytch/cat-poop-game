@@ -2,37 +2,17 @@
 // projectiles.test.js
 // ==========================================
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
-import { loadGame } from './setup.js';
+import { loadGame, resetPlayingState, hitOwner } from './setup.js';
 
 beforeAll(() => {
   loadGame();
 });
 
-function resetState() {
-  poops.length = 0;
-  shootCooldown = 0;
-  comboCount = 0;
-  comboTimer = 0;
-  comboPopups.length = 0;
-  obstacles.length = 0;
-  player.x = 100;
-  player.y = 300;
+beforeEach(() => {
+  resetPlayingState();
   player.urge = 50;
-  // Use real sizes from entities — do not hardcode
-  owner.x = 800;
-  owner.y = 300;
-  // Use real sizes from entities — do not hardcode
   owner.active = true;
-  owner.facePoops = [];
-  owner.poopHits = 0;
-  owner.fleeTimer = 0;
-  owner.fleeTarget = null;
-  score = 0;
-  difficulty = 'normal';
-  lastDir = { x: 1, y: 0 };
-}
-
-beforeEach(resetState);
+});
 
 // ---------------------------------------------------------------------------
 describe('shootPoop()', () => {
@@ -85,18 +65,10 @@ describe('shootPoop()', () => {
     expect(p.dx).toBeLessThan(0);
   });
 
-  it('normal: shooting alone does not heal urgency', () => {
-    difficulty = 'normal';
-    player.urge = 50;
+  it.each(['normal', 'chaos'])('%s: shooting alone does not heal urgency', mode => {
+    difficulty = mode;
     shootPoop();
-    expect(DIFF.normal.shootUrgeReduce).toBe(0);
-    expect(player.urge).toBeCloseTo(50);
-  });
-
-  it('chaos: shooting does NOT reduce player.urge (shootUrgeReduce === 0)', () => {
-    difficulty = 'chaos';
-    player.urge = 50;
-    shootPoop();
+    expect(poops).toHaveLength(1);
     expect(player.urge).toBeCloseTo(50);
   });
 
@@ -113,13 +85,29 @@ describe('updatePoops() — movement', () => {
   it('projectile moves by dx, dy each frame', () => {
     poops.push({ x: 200, y: 200, dx: 7, dy: 0, r: 10, alive: true, trail: [] });
     updatePoops();
-    // After one frame the poop should have moved (and been removed if it hit something,
-    // but at x=207 it's still in bounds)
-    // Note: updatePoops removes dead poops, so check if it's still there
-    const surviving = poops.find(p => p.alive);
-    if (surviving) {
-      expect(surviving.x).toBeCloseTo(207);
-    }
+    expect(poops).toHaveLength(1);
+    expect(poops[0]).toMatchObject({ alive: true, x: 207, y: 200 });
+  });
+
+  it.each(['normal', 'chaos'])('%s: furniture blocks relief from an aimed shot', mode => {
+    difficulty = mode;
+    obstacles.push({ id: 'cabinet', x: 160, y: 290, width: 40, height: 80 });
+    shootPoop();
+    for (let i = 0; i < 10; i++) updatePoops();
+    expect(poops).toHaveLength(0);
+    expect(runActMetrics.misses).toBe(1);
+    expect(player.urge).toBe(50);
+  });
+
+  it.each(['normal', 'chaos'])('%s: a shot leaving the room gives no relief', mode => {
+    difficulty = mode;
+    owner.active = false;
+    lastDir = { x: -1, y: 0 };
+    shootPoop();
+    for (let i = 0; i < 25; i++) updatePoops();
+    expect(poops).toHaveLength(0);
+    expect(runActMetrics.misses).toBe(1);
+    expect(player.urge).toBe(50);
   });
 
   it('projectile out of bounds → alive = false and removed', () => {
@@ -149,62 +137,44 @@ describe('updatePoops() — movement', () => {
 
 // ---------------------------------------------------------------------------
 describe('updatePoops() — hit on owner', () => {
-  function placePoopOnOwner() {
-    // Place poop directly on owner center
-    poops.push({
-      x: owner.x + owner.width / 2,
-      y: owner.y + owner.height / 2,
-      dx: 0, dy: 0, r: 10, alive: true, trail: [],
-    });
-  }
-
   it('poop hitting owner → alive = false (removed)', () => {
-    placePoopOnOwner();
-    updatePoops();
+    hitOwner();
     expect(poops.length).toBe(0);
   });
 
   it('comboCount increments on hit', () => {
     comboCount = 0;
-    placePoopOnOwner();
-    updatePoops();
-    // comboCount was 1 then reset to 0 if >= 3, but here it was 1 → stays 1
-    // Actually after 1 hit comboCount = 1 (< 3, no reset)
+    hitOwner();
     expect(comboCount).toBe(1);
   });
 
   it('comboTimer set to 180 on hit', () => {
-    placePoopOnOwner();
-    updatePoops();
+    hitOwner();
     // comboTimer is set to 180 then decremented once in the same updatePoops call
-    expect(comboTimer).toBeGreaterThanOrEqual(179);
+    expect(comboTimer).toBe(179);
   });
 
-  it('player.urge decreases by hitUrgeReduce on hit', () => {
-    player.urge = 50;
-    placePoopOnOwner();
-    updatePoops();
-    expect(player.urge).toBeCloseTo(50 - DIFF.normal.hitUrgeReduce);
+  it.each(['normal', 'chaos'])('%s: a hit reduces urge by hitUrgeReduce', mode => {
+    difficulty = mode;
+    hitOwner();
+    expect(player.urge).toBeCloseTo(50 - DIFF[mode].hitUrgeReduce);
   });
 
   it('player.urge does not go below 0', () => {
     player.urge = 0;
-    placePoopOnOwner();
-    updatePoops();
+    hitOwner();
     expect(player.urge).toBeGreaterThanOrEqual(0);
   });
 
   it('score increases by 2 on hit', () => {
     score = 0;
-    placePoopOnOwner();
-    updatePoops();
+    hitOwner();
     expect(score).toBe(2);
   });
 
   it('facePoops gets a new entry on hit', () => {
     owner.facePoops = [];
-    placePoopOnOwner();
-    updatePoops();
+    hitOwner();
     expect(owner.facePoops.length).toBe(1);
     expect(owner.facePoops[0]).toHaveProperty('rx');
     expect(owner.facePoops[0]).toHaveProperty('ry');
@@ -214,23 +184,13 @@ describe('updatePoops() — hit on owner', () => {
 
   it('owner.poopHits increments on hit', () => {
     owner.poopHits = 0;
-    placePoopOnOwner();
-    updatePoops();
+    hitOwner();
     expect(owner.poopHits).toBe(1);
   });
 });
 
 // ---------------------------------------------------------------------------
 describe('updatePoops() — combo (3rd hit)', () => {
-  function hitOwner() {
-    poops.push({
-      x: owner.x + owner.width / 2,
-      y: owner.y + owner.height / 2,
-      dx: 0, dy: 0, r: 10, alive: true, trail: [],
-    });
-    updatePoops();
-  }
-
   it('3rd hit triggers flee and resets comboCount to 0', () => {
     comboCount = 2;
     hitOwner();
@@ -282,25 +242,10 @@ describe('updatePoops() — combo timer decay', () => {
 
 // ---------------------------------------------------------------------------
 describe('trail accumulation', () => {
-  it('trail accumulates positions up to 6 elements', () => {
-    // Place poop in a safe area (no obstacles, in bounds)
-    owner.active = false; // prevent hit detection
+  it('keeps the six most recent positions before movement', () => {
+    owner.active = false;
     poops.push({ x: 400, y: 300, dx: 1, dy: 0, r: 10, alive: true, trail: [] });
-    for (let i = 0; i < 10; i++) {
-      if (poops.length === 0) break;
-      updatePoops();
-    }
-    // After removal we can't check, but if still alive trail should be <= 6
-    // Let's test with a poop that stays in bounds
-    poops.length = 0;
-    poops.push({ x: 400, y: 300, dx: 0.1, dy: 0, r: 10, alive: true, trail: [] });
-    for (let i = 0; i < 10; i++) {
-      if (poops.length > 0 && poops[0].alive) {
-        // manually call trail logic
-        poops[0].trail.push({ x: poops[0].x, y: poops[0].y });
-        if (poops[0].trail.length > 6) poops[0].trail.shift();
-      }
-    }
-    expect(poops[0].trail.length).toBeLessThanOrEqual(6);
+    for (let i = 0; i < 10; i++) updatePoops();
+    expect(poops[0].trail.map(point => point.x)).toEqual([404, 405, 406, 407, 408, 409]);
   });
 });

@@ -3,50 +3,17 @@
 // Full combo flow: 3 hits → flee → cleanup
 // ==========================================
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
-import { loadGame } from '../setup.js';
+import { loadGame, resetPlayingState, hitOwner } from '../setup.js';
 
 beforeAll(() => {
   loadGame();
 });
 
-function resetForCombo() {
-  obstacles.length = 0;
-  poops.length = 0;
-  comboCount = 0;
-  comboTimer = 0;
-  comboPopups.length = 0;
-  score = 0;
-  difficulty = 'normal';
-  player.x = 100;
-  player.y = 300;
+beforeEach(() => {
+  resetPlayingState();
   player.urge = 50;
-  // Use real sizes from entities — do not hardcode
-  owner.x = 800;
-  owner.y = 300;
   owner.active = true;
-  owner.facePoops = [];
-  owner.poopHits = 0;
-  owner.fleeTimer = 0;
-  owner.fleeTarget = null;
-  owner.stuckTimer = 0;
-  owner.stuckNudge = null;
-  owner.lastX = owner.x;
-  owner.lastY = owner.y;
-  yarnFreezeTimer = 0;
-  lives = 3;
-  setTestGameState('playing');
-}
-
-function hitOwner() {
-  poops.push({
-    x: owner.x + owner.width / 2,
-    y: owner.y + owner.height / 2,
-    dx: 0, dy: 0, r: 10, alive: true, trail: [],
-  });
-  updatePoops();
-}
-
-beforeEach(resetForCombo);
+});
 
 // ---------------------------------------------------------------------------
 describe('Full combo flow', () => {

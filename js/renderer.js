@@ -87,7 +87,6 @@ function _drawSteeringDebug() {
   ctx.fillRect(lx - 2, ly - 2, 230, 104);
 
   const cn = owner.currentNode;
-  const nn = owner.nextNode;
   const prog = owner.moveProgress.toFixed(2);
   const qLen = owner.nodeQueue.length;
   const lines = [
@@ -222,7 +221,7 @@ function draw() {
   player.draw();
   drawLocationRuleForeground();
   drawOverlayParticles();
-  drawComboPopups();
+  if (gameState === GameState.PLAYING) drawComboPopups();
   ctx.restore();
 
   drawUI();

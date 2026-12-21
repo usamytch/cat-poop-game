@@ -4,6 +4,7 @@
 
 const RUN_SAVE_KEY = "cpg_profile_v2";
 const RUN_SAVE_VERSION = 2;
+const profileSave = createSaveSlot(RUN_SAVE_KEY);
 
 const ACHIEVEMENTS = [
   { key:"first_act", icon:"🛋️", title:"ПЕРВЫЙ АКТ" },
@@ -36,7 +37,9 @@ function _defaultRunProfile() {
 }
 
 function _numberOr(value, fallback) {
-  return Number.isFinite(Number(value)) ? Number(value) : fallback;
+  if (typeof value !== "number" && typeof value !== "string") return fallback;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : fallback;
 }
 
 function _normalizeRunRecord(raw) {
@@ -54,7 +57,7 @@ function _loadRunProfile() {
   const fallback = _defaultRunProfile();
   let parsed = null;
   try {
-    parsed = JSON.parse(localStorage.getItem(RUN_SAVE_KEY) || "null");
+    parsed = JSON.parse(profileSave.value || "null");
   } catch (_) {
     parsed = null;
   }
@@ -79,9 +82,9 @@ function _loadRunProfile() {
       ? unlocks.locations.filter(key => locationThemes.some(item => item.key === key)) : [];
     const cosmetics = parsed.cosmetics || {};
     fallback.cosmetics.pawStyles = Array.isArray(cosmetics.pawStyles)
-      ? cosmetics.pawStyles.filter(key => PAW_STYLE_LABELS[key]) : ["classic"];
+      ? cosmetics.pawStyles.filter(key => typeof key === "string" && Object.hasOwn(PAW_STYLE_LABELS, key)) : ["classic"];
     fallback.cosmetics.hudFrames = Array.isArray(cosmetics.hudFrames)
-      ? cosmetics.hudFrames.filter(key => HUD_FRAME_LABELS[key]) : ["classic"];
+      ? cosmetics.hudFrames.filter(key => typeof key === "string" && Object.hasOwn(HUD_FRAME_LABELS, key)) : ["classic"];
     if (!fallback.cosmetics.pawStyles.includes("classic")) fallback.cosmetics.pawStyles.unshift("classic");
     if (!fallback.cosmetics.hudFrames.includes("classic")) fallback.cosmetics.hudFrames.unshift("classic");
     const settings = parsed.settings || {};
@@ -119,7 +122,7 @@ const stats = {
   set totalPoops(value) { runProfile.totals.poops = Math.max(0, Math.floor(_numberOr(value, 0))); },
 
   save() {
-    localStorage.setItem(RUN_SAVE_KEY, JSON.stringify(runProfile));
+    profileSave.write(JSON.stringify(runProfile));
   },
 
   update(s, l) {
@@ -348,6 +351,7 @@ function _finalizeCurrentAct(actNumber) {
 }
 
 function _resetTransientRunEffects() {
+  poops.length = 0;
   speedBoostTimer = 0;
   yarnFreezeTimer = 0;
   catnipTimer = 0;

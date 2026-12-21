@@ -3,8 +3,9 @@
 // ==========================================
 
 const TUTORIAL_STORAGE_KEY = "cpg_tutorial_complete";
+const tutorialSave = createSaveSlot(TUTORIAL_STORAGE_KEY);
 
-let gameMode = localStorage.getItem(TUTORIAL_STORAGE_KEY) === "1" ? "normal" : "tutorial";
+let gameMode = tutorialSave.value === "1" ? "normal" : "tutorial";
 
 const TUTORIAL_STAGES = [
   {
@@ -158,8 +159,6 @@ function loadTutorialStage(stageIndex, retry = false) {
   player.x = start.x;
   player.y = start.y;
   player.urge = stage.urge;
-  player.pooping = false;
-  player.poopTimer = 0;
   tutorialState.lastPlayerX = player.x;
   tutorialState.lastPlayerY = player.y;
 
@@ -181,20 +180,16 @@ function loadTutorialStage(stageIndex, retry = false) {
     });
   }
 
-  poops.length = 0;
-  pawTrails.length = 0;
-  comboCount = 0;
-  comboTimer = 0;
-  speedBoostTimer = 0;
-  yarnFreezeTimer = 0;
-  catnipTimer = 0;
-  shootCooldown = 0;
+  clearLevelVisualEffects();
+  _resetTransientRunEffects();
+  resetFeedbackState();
   panicShake = 0;
   alarmTimer = 0;
   panicFlashAlpha = 0;
   panicFlashTimer = 0;
   poopProgress = 0;
   isPooping = false;
+  litterCueStep = -1;
   levelMessageTimer = 180;
 
   _tutorialPlaceOwner(stage.owner);
@@ -251,7 +246,7 @@ function completeTutorialStage() {
   }
 
   tutorialState.completed = true;
-  localStorage.setItem(TUTORIAL_STORAGE_KEY, "1");
+  tutorialSave.write("1");
   gameMode = "normal";
   difficulty = "normal";
   setGameState(GameState.TUTORIAL_COMPLETE, { reason: "tutorialFinished" });
@@ -267,7 +262,7 @@ function exitTutorialToMenu() {
   pauseReason = "";
   setGameState(GameState.START, { reason: "tutorialExit" });
   runMode = "endless";
-  gameMode = localStorage.getItem(TUTORIAL_STORAGE_KEY) === "1" ? "normal" : "tutorial";
+  gameMode = tutorialSave.value === "1" ? "normal" : "tutorial";
   difficulty = gameMode === "chaos" ? "chaos" : "normal";
   clearInputState();
   resetSimulationClock();

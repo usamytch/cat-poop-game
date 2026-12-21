@@ -11,18 +11,14 @@ function getShotAim() {
   const cy = player.y + player.size/2;
   let dx = lastDir.x;
   let dy = lastDir.y;
-  let targetX = cx + dx * POOP_SPEED;
-  let targetY = cy + dy * POOP_SPEED;
 
   if (owner.active) {
-    targetX = owner.x + owner.width/2;
-    targetY = owner.y + owner.height/2;
-    const toX = targetX - cx;
-    const toY = targetY - cy;
+    const toX = owner.x + owner.width/2 - cx;
+    const toY = owner.y + owner.height/2 - cy;
     const len = Math.sqrt(toX*toX + toY*toY);
     if (len > 0) { dx = toX/len; dy = toY/len; }
   }
-  return { cx, cy, dx, dy, targetX, targetY };
+  return { cx, cy, dx, dy };
 }
 
 function shootPoop(actionTick = getNextSimulationTick()) {

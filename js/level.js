@@ -976,7 +976,7 @@ function _findPathToLitterEntry(spawnCol, spawnRow, entityW, entityH, litterRect
 }
 
 // ===== LEVEL QUALITY REPORT =====
-// These helpers run only while a level is generated. Runtime A* remains the
+// These helpers run at generation and respawn. Runtime A* remains the
 // small hot-path implementation in pathfinding.js.
 function _gridIndex(col, row) {
   return row * GRID_COLS + col;
@@ -1031,6 +1031,41 @@ function _buildReachability(spawnCol, spawnRow, extraBlocked = null) {
   }
 
   return { distance, parent, start, reachableCount: tail };
+}
+
+function findRespawnPosition() {
+  const spawn = currentLevelQualityReport?.spawn || { col: 0, row: 0 };
+  const blocked = _movingSweepBlockedCells();
+  const litter = _currentLitterCellRect();
+  addRectCells(blocked, litter);
+  // На Даче маршрут должен пережить смену фазы, включая отложенное затвердевание.
+  for (const ob of obstacles) {
+    if (ob.surrealRule) addRectCells(blocked, makeCellRect(ob.col, ob.row, ob.wCells, ob.hCells));
+  }
+
+  // От входов в лоток видны только достижимые клетки. При равном расстоянии
+  // до старта выбираем верхнюю, затем левую, не расходуя RNG забега.
+  let best = null;
+  let bestDistance = Infinity;
+  const visited = new Uint8Array(GRID_COLS * GRID_ROWS);
+  _forEachLitterEntryCell(litter, (entryCol, entryRow) => {
+    if (bestDistance === 0 || visited[_gridIndex(entryCol, entryRow)]) return;
+    const { distance } = _buildReachability(entryCol, entryRow, blocked);
+    for (let index = 0; index < distance.length; index++) {
+      if (distance[index] < 0) continue;
+      visited[index] = 1;
+      const col = index % GRID_COLS;
+      const row = Math.floor(index / GRID_COLS);
+      const delta = Math.abs(col - spawn.col) + Math.abs(row - spawn.row);
+      if (delta > bestDistance || (delta === bestDistance && index >= best)) continue;
+      const pos = cellToPixel(col, row);
+      if (hitsObstacles(playerRect(pos.x, pos.y))) continue;
+      best = index;
+      bestDistance = delta;
+      if (delta === 0) return;
+    }
+  });
+  return best === null ? null : cellToPixel(best % GRID_COLS, Math.floor(best / GRID_COLS));
 }
 
 function _pathToReachableLitterEntry(reachability) {
@@ -1229,6 +1264,7 @@ function buildLevelQualityReport(spawnCol, spawnRow, progression = currentLevelP
     variant: currentLevelVariant,
     location: currentLocation.key,
     basementMode,
+    spawn: { col: spawnCol, row: spawnRow },
     pathLengthCells: Number.isFinite(pathSteps) ? pathSteps : null,
     directDistanceCells: directSteps || null,
     pathDirectRatio: Number.isFinite(pathDirectRatio) ? pathDirectRatio : null,
@@ -1773,7 +1809,6 @@ function _generateLevelCandidate(rng, progression) {
     spawnCol = Math.min(spawnCol, _dfsMazeRight - 1); // не дальше col 26 (с запасом)
   }
 
-  const b = getPlayBounds();
   const spawnPos = cellToPixel(spawnCol, spawnRow);
   const spawn = { x: spawnPos.x, y: spawnPos.y, width: player.size, height: player.size };
 

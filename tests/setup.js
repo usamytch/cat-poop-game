@@ -54,6 +54,7 @@ const ctxMock = {
   restore:                 vi.fn(),
   beginPath:               vi.fn(),
   arc:                     vi.fn(),
+  ellipse:                 vi.fn(),
   fill:                    vi.fn(),
   stroke:                  vi.fn(),
   fillRect:                vi.fn(),
@@ -163,6 +164,9 @@ global.AudioContext = MockAudioContext;
 // Сбрасывает все глобальные переменные к начальным значениям.
 export function resetGameState() {
   sessionTelemetry.reset();
+  activeReplayScenario = null;
+  for (const key of Object.keys(keys)) delete keys[key];
+  lastDir = { x: 1, y: 0 };
   // Числовые переменные состояния
   score = 0;
   level = 1;
@@ -188,17 +192,16 @@ export function resetGameState() {
   player.y = 300;
   player.urge = 0;
   player.speed = 3.9;
-  player.pooping = false;
-  player.poopTimer = 0;
   player.visualMotion = 0;
   player.visualDirX = 1;
-  player.visualDirY = 0;
 
   // Хозяин
   owner.x = 800;
   owner.y = 300;
   owner.active = false;
   owner.speed = 1.0;
+  owner.facingX = 1;
+  owner.facingY = 0;
   owner.fleeTimer = 0;
   owner.fleeTarget = null;
   owner.catnipTarget = null;
@@ -246,6 +249,8 @@ export function resetGameState() {
   shootCooldown = 0;
   panicShake = 0;
   alarmTimer = 0;
+  panicFlashAlpha = 0;
+  panicFlashTimer = 0;
   puddleAlpha = 0;
   poopProgress = 0;
   isPooping = false;
@@ -273,9 +278,23 @@ export function resetGameState() {
   litterBox.width = 80;
   litterBox.height = 80;
 
-  // RNG seed
+  // Карта и генераторы случайных чисел
   globalSeed = 0;
+  levelSeed = 1;
+  aiRng = createRng(1);
+  currentLocation = locationThemes[0];
+  currentLevelProgression = null;
+  currentLevelQualityReport = null;
+  currentLevelVariant = 0;
+  basementMode = '';
+  cheatBasement = false;
+  cheatDfs = false;
   cheatLocationKey = '';
+}
+
+export function resetPlayingState() {
+  resetGameState();
+  setTestGameState('playing');
 }
 
 // ===== hitOwner() — вспомогательная функция для тестов комбо/попаданий =====
@@ -284,7 +303,7 @@ export function hitOwner() {
   poops.push({
     x: owner.x + owner.width / 2,
     y: owner.y + owner.height / 2,
-    dx: 0, dy: 0, r: 10, alive: true, trail: [],
+    dx: 0, dy: 0, r: POOP_RADIUS, alive: true, trail: [],
   });
   updatePoops();
 }

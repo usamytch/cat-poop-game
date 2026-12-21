@@ -967,7 +967,6 @@ const owner = {
       const snapCx = this.x + this.width / 2;
       const snapCy = this.y + this.height / 2;
       const snapCell = pixelToCell(snapCx, snapCy);
-      let snapped = false;
       outer_snap: for (let radius = 0; radius <= 3; radius++) {
         for (let dr = -radius; dr <= radius; dr++) {
           for (let dc = -radius; dc <= radius; dc++) {
@@ -983,7 +982,6 @@ const owner = {
                 sp.x + this.width <= b2.right && sp.y + this.height <= b2.bottom) {
               this.x = sp.x;
               this.y = sp.y;
-              snapped = true;
               if (typeof _debugSteering !== "undefined" && _debugSteering) {
                 console.log(`[SNAP] snapped to cell (${sc},${sr}) ownerX=${this.x} ownerY=${this.y}`);
               }
@@ -1029,22 +1027,8 @@ const owner = {
 
     // Поймал кота
     if (rectsOverlap(playerRect(), ownerRect(), -6)) {
-      if (tutorialHandleFailure()) return;
-      stats.totalCaught++;
-      stats.update(score, level);
-      stopMelody();
-      lives--;
-      recordRunLifeLost();
-      if (lives <= 0) {
-        setGameState(GameState.CAUGHT, { reason: "caught", lives });
-        overlayTimer = 0;
-        sndHit(); sndLose();
-      } else {
-        setGameState(GameState.LIFE_LOST, { reason: "caught", lives });
-        lifeLostTimer = 150;
-        lifeLostReason = "caught";
-        sndHit(); sndLifeLost();
-      }
+      loseLife("caught");
+      return true;
     }
   },
 };

@@ -101,6 +101,26 @@ describe('unified bottom HUD', () => {
     expect(labels).toContain('🌿 2с');
   });
 
+  it('reserves separate touch HUD space for a long level, score and three effects', () => {
+    const source = readFileSync(join(ROOT, 'js/renderer-hud.js'), 'utf8');
+    const drawMobileUI = vm.runInThisContext('(() => { const IS_MOBILE = true;\n' + source + '\nreturn drawUI; })()');
+    currentLocation = locationThemes.find(theme => theme.key === 'bathroom');
+    runMode = 'endless';
+    level = 150;
+    score = 1234567;
+    speedBoostTimer = yarnFreezeTimer = catnipTimer = 300;
+    ctxMock.roundRect.mockClear();
+    drawMobileUI();
+    const labels = ctxMock.fillText.mock.calls;
+    const room = labels.find(([text]) => text.includes('Ванная'));
+    const points = labels.find(([text]) => text.includes('СЧЁТ'));
+    const chips = ctxMock.roundRect.mock.calls.filter(([, , w, h]) => w === 64 && h === 24);
+    expect(chips).toHaveLength(6);
+    expect(points[1] - points[3] / 2 - (room[1] + room[3])).toBeGreaterThanOrEqual(16);
+    expect(chips[0][0] - (points[1] + points[3] / 2)).toBeGreaterThanOrEqual(16);
+    expect(chips[2][0] - chips[0][0] - chips[0][2]).toBeGreaterThanOrEqual(14);
+  });
+
   it('keeps the same label contract in panic and only changes its icon/color', () => {
     player.urge = 80;
 
@@ -126,6 +146,17 @@ describe('unified bottom HUD', () => {
 });
 
 describe('run overlays', () => {
+  it('keeps world labels out of the overlay text', () => {
+    drawLitterBox();
+    expect(drawnLabels()).toContain('🐾 Лоток');
+    ctxMock.fillText.mockClear();
+    setTestGameState('caught');
+    locationRuleState.kitchenBlockedPulse = 10;
+    drawLitterBox();
+    drawLocationRuleBanner();
+    expect(drawnLabels()).toEqual([]);
+  });
+
   it('renders all five act metrics and three habit choices', () => {
     setTestGameState('actComplete');
     currentActReport = {
@@ -209,6 +240,18 @@ describe('run overlays', () => {
     expect(drawnLabels()).toContain('↻ ПОВТОРИТЬ');
     expect(drawnLabels()).toContain('↩ В МЕНЮ');
     expect(drawnLabels()).not.toContain('⇩ ЭКСПОРТ JSON');
+  });
+
+  it.each(['accident', 'caught'])('shows level and cause-specific advice only once after %s', outcome => {
+    runMode = 'endless';
+    level = 25;
+    lifeLostReason = outcome;
+    setTestGameState(outcome);
+    drawOverlay();
+    const labels = drawnLabels();
+    expect(labels.filter(text => text.includes('Уровень'))).toHaveLength(1);
+    expect(labels.filter(text => text === getRunFailureTip())).toHaveLength(1);
+    expect(labels.join(' ')).toContain('Уровень 25');
   });
 
   it('keeps all terminal actions separated by at least 16px', () => {

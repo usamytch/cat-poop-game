@@ -4,7 +4,6 @@
 
 // ===== ЛОТОК =====
 function drawLitterBox() {
-  const urgeRatio = player.urge / player.maxUrge;
   const isPanic = urgencyFeedbackStage > 0;
   const isBasement = currentLocation.key === "basement";
 
@@ -131,6 +130,10 @@ function drawLitterBox() {
   }
 
   // --- Подпись ---
+  if (gameState !== GameState.PLAYING) {
+    ctx.restore();
+    return;
+  }
   ctx.fillStyle = labelColor;
   setFont("bold 12px Arial");
   ctx.textAlign = "center";
@@ -208,7 +211,7 @@ function drawUI() {
 
   // На touch нижние углы заняты джойстиком и кнопкой выстрела.
   // Фон остаётся единым, а полезный контент живёт в центральном safe corridor.
-  const contentLeft = IS_MOBILE ? 230 : dockX + 18;
+  const contentLeft = IS_MOBILE ? 244 : dockX + 18;
   const contentRight = IS_MOBILE ? 970 : dockX + dockW - 18;
   const topY = dockY + 25;
 
@@ -256,25 +259,25 @@ function drawUI() {
     ? "🎓 "+(tutorialState.stage+1)+"/3 · "+TUTORIAL_STAGES[tutorialState.stage].title
     : (currentLocation.icon || "📍")+" "+currentLocation.name+" · "+actLabel+" · Уровень "+level+
       (runMode === "campaign" ? "/"+RUN.campaignLevels : " ∞");
-  ctx.fillText(locationText, infoX, topY);
+  ctx.fillText(locationText, infoX, topY, IS_MOBILE && !tutorial ? 240 : 380);
   ctx.globalAlpha = 1;
 
   if (!tutorial) {
     ctx.fillStyle = "#ffd54f";
     setFont("bold 15px Arial");
     ctx.textAlign = "center";
-    ctx.fillText("СЧЁТ  "+score, IS_MOBILE ? 560 : WORLD.width/2, topY);
+    ctx.fillText("СЧЁТ  "+score, IS_MOBILE ? 620 : WORLD.width/2, topY, 104);
   }
 
-  let effectX = IS_MOBILE ? 650 : 690;
+  let effectX = 690;
   const effectY = dockY + 10;
   if (speedBoostTimer > 0) {
     _drawHudEffectChip(effectX, effectY, "🐟", Math.ceil(speedBoostTimer/60), "#4fc3f7");
-    effectX += 72;
+    effectX += 80;
   }
   if (yarnFreezeTimer > 0) {
     _drawHudEffectChip(effectX, effectY, "🧶", Math.ceil(yarnFreezeTimer/60), "#ce93d8");
-    effectX += 72;
+    effectX += 80;
   }
   if (catnipTimer > 0) {
     _drawHudEffectChip(effectX, effectY, "🌿", Math.ceil(catnipTimer/60), "#80cbc4");
@@ -340,6 +343,7 @@ function drawUI() {
 }
 
 function drawLocationRuleBanner() {
+  if (gameState !== GameState.PLAYING) return;
   if (locationRuleState.kitchenBlockedPulse > 0) {
     ctx.save();
     const alpha = Math.min(1, locationRuleState.kitchenBlockedPulse / 8);
@@ -537,7 +541,7 @@ function _drawActCompleteContent() {
   }
 
   setFont("bold 23px Arial"); ctx.fillStyle = "#fff";
-  ctx.fillText("ВЫБЕРИ ОДНУ КОШАЧЬЮ ПРИВЫЧКУ", cx, 218);
+  ctx.fillText("ВЫБЕРИ ОДНУ КОШАЧЬЮ ПРИВЫЧКУ", cx, 210);
   setFont("14px Arial"); ctx.fillStyle = "rgba(255,255,255,0.58)";
   ctx.fillText(IS_MOBILE
     ? "Коснись карточки — привычка останется до конца забега"
@@ -638,7 +642,6 @@ function drawOverlay() {
   }
 
   ctx.fillStyle = "rgba(0,0,0,0.62)"; ctx.fillRect(0,0,WORLD.width,WORLD.height);
-  drawOverlayParticles();
 
   ctx.save(); ctx.textAlign = "center";
   const cx = WORLD.width/2, cy = WORLD.height/2;
@@ -695,7 +698,7 @@ function drawOverlay() {
     ctx.fillText("💔 −1 жизнь", cx, cy - 10);
 
     const lifeIconSize = 30;
-    const lifeGap = 6;
+    const lifeGap = 12;
     const lifeSlots = 9;
     const totalW = lifeSlots * lifeIconSize + (lifeSlots - 1) * lifeGap;
     const lifeStartX = cx - totalW / 2;
@@ -732,45 +735,27 @@ function drawOverlay() {
     ctx.shadowColor = "#ff9800"; ctx.shadowBlur = 30;
     ctx.fillText("🎓 ОБУЧЕНИЕ ПРОЙДЕНО", cx, cy-70);
     ctx.shadowBlur = 0;
-    setFont("bold 26px Arial"); ctx.fillStyle = "#fff";
-    ctx.fillText("Теперь правила будут честными, но пощады не будет.", cx, cy-15);
     setFont("20px Arial"); ctx.fillStyle = "#b0bec5";
-    ctx.fillText("Основным режимом выбран "+DIFF.normal.label, cx, cy+25);
-  } else if (gameState === GameState.ACCIDENT) {
-    setFont("bold 64px Arial"); ctx.fillStyle = "#ef5350";
-    ctx.shadowColor = "#b71c1c"; ctx.shadowBlur = 24;
-    ctx.fillText("💩 АВАРИЯ!", cx, cy-60);
-    ctx.shadowBlur = 0;
-    setFont("bold 26px Arial"); ctx.fillStyle = "#fff";
-    ctx.fillText("Кот не добежал до лотка...", cx, cy-10);
-    setFont("20px Arial"); ctx.fillStyle = "#b0bec5";
-    ctx.fillText("Счёт: "+score+"  |  Уровень: "+level, cx, cy+30);
-  } else if (gameState === GameState.CAUGHT) {
-    setFont("bold 64px Arial"); ctx.fillStyle = "#ff7043";
-    ctx.shadowColor = "#bf360c"; ctx.shadowBlur = 24;
-    ctx.fillText("😾 ПОЙМАЛИ!", cx, cy-60);
-    ctx.shadowBlur = 0;
-    setFont("bold 26px Arial"); ctx.fillStyle = "#fff";
-    ctx.fillText("Хозяин схватил кота!", cx, cy-10);
-    setFont("20px Arial"); ctx.fillStyle = "#b0bec5";
-    ctx.fillText("Счёт: "+score+"  |  Уровень: "+level, cx, cy+30);
-  }
-
-  if (gameState !== GameState.TUTORIAL_COMPLETE) {
-    setFont("bold 17px Arial"); ctx.fillStyle = "#fff";
-    const failureRecord = score >= stats.highScore && score > 0;
-    ctx.fillText(runProgressLabel()+(failureRecord ? " · 🏆 Новый рекорд" : ""), cx, cy+66);
-    setFont("16px Arial"); ctx.fillStyle = "#ffccbc";
-    ctx.fillText(getRunFailureTip(), cx, cy+98);
-    setFont("14px monospace"); ctx.fillStyle = "rgba(255,255,255,0.48)";
-    ctx.fillText("Seed: "+globalSeed, cx, cy+132);
-  }
-
-  if (gameState === GameState.TUTORIAL_COMPLETE) {
+    ctx.fillText("Основным режимом выбран "+DIFF.normal.label, cx, cy);
     _drawScreenButton(SCREEN_UI_LAYOUT.tutorialContinue, "▶ ПРОДОЛЖИТЬ", {
       font:"bold 24px Arial",
     });
   } else {
+    const accident = gameState === GameState.ACCIDENT;
+    setFont("bold 64px Arial"); ctx.fillStyle = accident ? "#ef5350" : "#ff7043";
+    ctx.shadowColor = accident ? "#b71c1c" : "#bf360c"; ctx.shadowBlur = 24;
+    const title = gameState === GameState.LOSE ? "ЗАБЕГ ОКОНЧЕН" : accident ? "💩 АВАРИЯ!" : "😾 ПОЙМАЛИ!";
+    ctx.fillText(title, cx, cy-60);
+    ctx.shadowBlur = 0;
+
+    setFont("bold 24px Arial"); ctx.fillStyle = "#fff";
+    const failureRecord = score >= stats.highScore && score > 0;
+    ctx.fillText("Счёт "+score+" · "+runProgressLabel()+(failureRecord ? " · 🏆 Новый рекорд" : ""), cx, cy);
+    setFont("20px Arial"); ctx.fillStyle = "#ffccbc";
+    ctx.fillText(getRunFailureTip(), cx, cy+54);
+    setFont("16px monospace"); ctx.fillStyle = "rgba(255,255,255,0.7)";
+    ctx.fillText("Seed: "+globalSeed, cx, cy+104);
+
     _drawScreenButton(SCREEN_UI_LAYOUT.replay, "↻ ПОВТОРИТЬ", { font:"bold 20px Arial" });
     _drawScreenButton(SCREEN_UI_LAYOUT.menu, "↩ В МЕНЮ", { font:"bold 20px Arial" });
   }
@@ -784,18 +769,18 @@ function drawTutorialGuidance() {
 
   const prompt = getTutorialPrompt();
   if (prompt) {
-    const boxW = 760;
+    const boxW = IS_MOBILE ? 680 : 760;
     const boxX = (WORLD.width - boxW) / 2;
     ctx.save();
     ctx.fillStyle = "rgba(15,18,30,0.88)";
-    ctx.beginPath(); ctx.roundRect(boxX, 14, boxW, 46, 18); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(boxX, 8, boxW, 40, 18); ctx.fill();
     ctx.strokeStyle = tutorialState.bannerTimer > 90 ? "#ffd54f" : "rgba(255,255,255,0.24)";
     ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.roundRect(boxX, 14, boxW, 46, 18); ctx.stroke();
+    ctx.beginPath(); ctx.roundRect(boxX, 8, boxW, 40, 18); ctx.stroke();
     setFont("bold 18px Arial");
     ctx.fillStyle = "#fff";
     ctx.textAlign = "center";
-    ctx.fillText(prompt, WORLD.width / 2, 43);
+    ctx.fillText(prompt, WORLD.width / 2, 34);
     ctx.restore();
   }
 

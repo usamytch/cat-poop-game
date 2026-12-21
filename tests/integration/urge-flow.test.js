@@ -3,52 +3,13 @@
 // Urge growth, shooting reduction, pill, accident, panic
 // ==========================================
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
-import { loadGame } from '../setup.js';
+import { loadGame, resetPlayingState } from '../setup.js';
 
 beforeAll(() => {
   loadGame();
 });
 
-function resetUrge() {
-  obstacles.length = 0;
-  poops.length = 0;
-  comboCount = 0;
-  comboTimer = 0;
-  comboPopups.length = 0;
-  score = 0;
-  level = 1;
-  difficulty = 'normal';
-  lives = 3;
-  setTestGameState('playing');
-  player.x = 100;
-  player.y = 300;
-  player.urge = 0;
-  // Use real sizes from entities — do not hardcode
-  player.speed = 3.9;
-  player.pooping = false;
-  player.poopTimer = 0;
-  owner.active = false;
-  owner.fleeTimer = 0;
-  owner.facePoops = [];
-  owner.poopHits = 0;
-  // Use real owner sizes from entities — do not hardcode
-  speedBoostTimer = 0;
-  yarnFreezeTimer = 0;
-  shootCooldown = 0;
-  panicShake = 0;
-  alarmTimer = 0;
-  poopProgress = 0;
-  isPooping = false;
-  bonuses.length = 0;
-  overlayTimer = 0;
-  lifeLostTimer = 0;
-  lifeLostReason = '';
-  // Place litter box far away
-  litterBox.x = 900;
-  litterBox.y = 400;
-}
-
-beforeEach(resetUrge);
+beforeEach(resetPlayingState);
 
 // ---------------------------------------------------------------------------
 describe('Urge growth without shooting', () => {
@@ -163,7 +124,7 @@ describe('Panic mode', () => {
     player.update();
     const shake90 = panicShake;
 
-    resetUrge();
+    resetPlayingState();
     player.urge = player.maxUrge * 0.8;
     player.update();
     const shake80 = panicShake;

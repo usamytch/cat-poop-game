@@ -17,13 +17,10 @@ let litterCueStep = -1;
 const player = {
   x: 90, y: 400, size: 36, speed: 3.9,
   urge: 0, maxUrge: 100,
-  pooping: false, poopTimer: 0,
   visualMotion: 0,
   visualDirX: 1,
-  visualDirY: 0,
 
   draw() {
-    const urgeRatio = this.urge / this.maxUrge;
     const panic = urgencyFeedbackStage > 0;
     const sx = panic ? (Math.random()-0.5)*panicShake*2 : 0;
     const sy = panic ? (Math.random()-0.5)*panicShake*2 : 0;
@@ -98,7 +95,6 @@ const player = {
     if (moved) {
       const len = Math.sqrt(movement.stepX*movement.stepX + movement.stepY*movement.stepY) || 1;
       this.visualDirX = movement.stepX / len;
-      this.visualDirY = movement.stepY / len;
     }
     updateLocationPlayerPresence(this, moved);
 
@@ -142,24 +138,8 @@ const player = {
 
     // Авария
     if (this.urge >= this.maxUrge) {
-      if (tutorialHandleFailure()) return;
-      stats.totalAccidents++;
-      stats.update(score, level);
-      spawnPuddle(this.x+this.size/2, this.y+this.size/2);
-      stopMelody();
-      lives--;
-      recordRunLifeLost();
-      if (lives <= 0) {
-        setGameState(GameState.ACCIDENT, { reason: "accident", lives });
-        overlayTimer = 0;
-        sndLose();
-      } else {
-        setGameState(GameState.LIFE_LOST, { reason: "accident", lives });
-        lifeLostTimer = 150; // 2.5 сек при 60fps
-        lifeLostReason = "accident";
-        sndLifeLost();
-      }
-      return;
+      loseLife("accident");
+      return true;
     }
 
     // Лоток — нужно постоять poopTime кадров чтобы покакать
@@ -191,10 +171,10 @@ const player = {
             y: litterBox.y + litterBox.height / 2,
           });
           completeTutorialStage();
-          return;
+          return true;
         }
         completeScoredLevel();
-        return;
+        return true;
       }
     } else {
       // Ушёл с лотка — сбрасываем прогресс
@@ -228,6 +208,5 @@ const player = {
     if (speedBoostTimer > 0) speedBoostTimer--;
     if (yarnFreezeTimer > 0) yarnFreezeTimer--;
     if (shootCooldown > 0) shootCooldown--;
-    if (this.poopTimer > 0) this.poopTimer--;
   },
 };

@@ -2,61 +2,13 @@
 // game.test.js — state, stats, input, loop
 // ==========================================
 import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
-import { loadGame } from './setup.js';
+import { loadGame, resetGameState } from './setup.js';
 
 beforeAll(() => {
   loadGame();
 });
 
-function fullReset() {
-  score = 0;
-  level = 1;
-  lives = 3;
-  difficulty = 'normal';
-  gameMode = 'normal';
-  runMode = 'endless';
-  setTestGameState('start');
-  startMenuHover = '';
-  tutorialState.active = false;
-  tutorialState.completed = false;
-  lifeLostTimer = 0;
-  lifeLostReason = '';
-  pausedFromState = null;
-  pauseReason = '';
-  player.urge = 0;
-  player.x = 100;
-  player.y = 300;
-  player.pooping = false;
-  player.poopTimer = 0;
-  poops.length = 0;
-  overlayParticles.length = 0;
-  comboPopups.length = 0;
-  comboCount = 0;
-  comboTimer = 0;
-  speedBoostTimer = 0;
-  yarnFreezeTimer = 0;
-  shootCooldown = 0;
-  panicShake = 0;
-  alarmTimer = 0;
-  puddleAlpha = 0;
-  poopProgress = 0;
-  isPooping = false;
-  obstacles.length = 0;
-  bonuses.length = 0;
-  owner.active = false;
-  owner.fleeTimer = 0;
-  owner.facePoops = [];
-  owner.poopHits = 0;
-  litterBox.x = 900;
-  litterBox.y = 400;
-  overlayTimer = 0;
-  levelMessageTimer = 0;
-  simulationTimeMs = 0;
-  resetSimulationClock();
-  resetRunProgress();
-}
-
-beforeEach(fullReset);
+beforeEach(resetGameState);
 
 // ---------------------------------------------------------------------------
 describe('stats', () => {
@@ -156,12 +108,112 @@ describe('startGame()', () => {
 });
 
 // ---------------------------------------------------------------------------
+describe('new life', () => {
+  it.each(['start', 'lifeLost'])('clears litter progress, shots and panic from %s', state => {
+    setTestGameState(state);
+    isPooping = true;
+    poopProgress = 100;
+    litterCueStep = 2;
+    comboCount = 2;
+    comboTimer = 90;
+    catnipTimer = 12;
+    locationRuleState.bathroomVX = 3;
+    shootCooldown = 12;
+    urgencyFeedbackStage = 3;
+    panicFlashAlpha = 0.4;
+    panicFlashTimer = 10;
+    overlayParticles.push({ type: 'puddle' });
+    comboPopups.push({ timer: 12 });
+
+    if (state === 'start') startGame(123);
+    else respawnPlayer();
+
+    expect(gameState).toBe('playing');
+    expect(isPooping).toBe(false);
+    expect(poopProgress).toBe(0);
+    expect(litterCueStep).toBe(-1);
+    expect(comboCount).toBe(0);
+    expect(comboTimer).toBe(0);
+    expect(catnipTimer).toBe(0);
+    expect(locationRuleState.bathroomVX).toBe(0);
+    expect(shootCooldown).toBe(0);
+    expect(urgencyFeedbackStage).toBe(0);
+    expect(panicFlashAlpha).toBe(0);
+    expect(panicFlashTimer).toBe(0);
+    expect(overlayParticles).toHaveLength(0);
+    expect(comboPopups).toHaveLength(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
 describe('respawnPlayer()', () => {
-  it('places player in left part of field', () => {
+  it('skips isolated cells, moving furniture and the next country phase in stable order', () => {
+    currentLevelQualityReport = { spawn: { col: 0, row: 0 } };
+    markCells(1, 0, 1, 1);
+    markCells(0, 1, 1, 1);
+    obstacles.push({
+      id: 1, col: 3, row: 0, wCells: 1, hCells: 1, moving: true, axis: 'x', range: GRID,
+      ...cellToPixel(3, 0), width: GRID, height: GRID,
+    }, {
+      id: 2, col: 1, row: 1, wCells: 1, hCells: 1, surrealRule: true, ruleSolid: false,
+      ...cellToPixel(1, 1), width: GRID, height: GRID,
+    });
+    expect(findRespawnPosition()).toEqual(cellToPixel(0, 2));
+    markCells(0, 2, 1, 1);
+    expect(findRespawnPosition()).toEqual(cellToPixel(2, 1));
+    expect(findRespawnPosition()).toEqual(cellToPixel(2, 1));
+  });
+
+  it.each(['country', 'corridor', 'dfs'])('rechecks the current %s layout before activating the owner', kind => {
+    globalSeed = 85;
+    level = 25;
+    cheatBasement = kind === 'corridor';
+    cheatDfs = kind === 'dfs';
+    if (kind === 'country') cheatLocationKey = kind;
+    generateLevel();
+    expect(basementMode || currentLocation.key).toBe(kind);
+    const start = { x: player.x, y: player.y };
+    for (const phase of kind === 'country' ? [0, 1] : [0]) {
+      if (phase === 1) _switchCountryPhase();
+      player.x = 500;
+      player.y = 250;
+      setTestGameState('lifeLost');
+      respawnPlayer();
+      expect(player).toMatchObject(start);
+      expect(locationRuleState.countryPhase).toBe(phase);
+      expect(hitsObstacles(playerRect())).toBe(false);
+      expect(rectsOverlap(playerRect(), ownerRect())).toBe(false);
+      update();
+      expect(gameState).toBe('playing');
+      expect(hitsObstacles(playerRect())).toBe(false);
+    }
+  });
+
+  it('returns to the generated start without rolling the room again', () => {
+    startGame(85);
+    level = 9;
+    generateLevel();
+    const start = { x: player.x, y: player.y };
+    const room = currentLevelQualityReport;
+    const firstBonus = bonuses[0];
+    firstBonus.alive = false;
+    selectedHabitKeys.push('iron_gut');
+    score = 37;
+    player.x = 500;
+    player.y = 250;
+    setTestGameState('lifeLost');
     respawnPlayer();
-    const b = getPlayBounds();
-    expect(player.x).toBeGreaterThanOrEqual(b.left);
-    expect(player.x).toBeLessThan(b.left + 200);
+    expect(player).toMatchObject(start);
+    expect(hitsObstacles(playerRect())).toBe(false);
+    expect(currentLevelQualityReport).toBe(room);
+    expect(globalSeed).toBe(85);
+    expect(score).toBe(37);
+    expect(selectedHabitKeys).toEqual(['iron_gut']);
+    expect(bonuses[0]).toBe(firstBonus);
+    expect(firstBonus.alive).toBe(false);
+    expect(owner.active).toBe(true);
+    update();
+    expect(hitsObstacles(playerRect())).toBe(false);
   });
 
   it('resets player.urge to 0', () => {
@@ -174,6 +226,80 @@ describe('respawnPlayer()', () => {
     setTestGameState('lifeLost');
     respawnPlayer();
     expect(gameState).toBe('playing');
+  });
+});
+
+describe('one outcome per simulation step', () => {
+  function prepareCollision(mode, remaining) {
+    gameMode = mode;
+    startGame(321);
+    level = DIFF[mode].firstLvl;
+    generateLevel();
+    owner.activate();
+    owner.x = player.x;
+    owner.y = player.y;
+    owner.currentNode = pixelToCell(player.x, player.y);
+    lives = remaining;
+  }
+
+  for (const mode of ['normal', 'chaos']) {
+    it.each([3, 2, 1])(`${mode}: accident wins over a catch with %i lives`, remaining => {
+      prepareCollision(mode, remaining);
+      const { totalCaught, totalAccidents } = stats;
+      player.urge = 99.99;
+      lifeLostReason = 'caught';
+
+      update();
+
+      expect(lives).toBe(remaining - 1);
+      expect(gameState).toBe(remaining === 1 ? 'accident' : 'lifeLost');
+      expect(lifeLostReason).toBe('accident');
+      expect(stats.totalCaught).toBe(totalCaught);
+      expect(stats.totalAccidents).toBe(totalAccidents + 1);
+      expect(runActMetrics.livesLost).toBe(1);
+      expect(sessionTelemetry.snapshot().summary.lifeLosses).toEqual({
+        total: 1, accident: 1, caught: 0, other: 0,
+      });
+      if (remaining === 1) {
+        expect(getRunFailureTip()).toContain('таблетки');
+        const keydown = window.addEventListener.mock.calls.find(call => call[0] === 'keydown')[1];
+        keydown({ key: 'r' });
+        expect(globalSeed).toBe(321);
+        expect(lives).toBe(3);
+      } else {
+        lifeLostTimer = 1;
+        update();
+        expect(lives).toBe(remaining - 1);
+      }
+      expect(gameState).toBe('playing');
+      update();
+      expect(player.urge).toBeGreaterThan(0);
+    });
+  }
+
+  it('stops projectiles and replaces the previous reason on a terminal catch', () => {
+    prepareCollision('chaos', 1);
+    lifeLostReason = 'accident';
+    shootPoop();
+    update();
+    expect(gameState).toBe('caught');
+    expect(lifeLostReason).toBe('caught');
+    expect(score).toBe(0);
+    expect(runTotalMetrics.hits).toBe(0);
+    expect(sessionTelemetry.snapshot().summary.lifeLosses.caught).toBe(1);
+  });
+
+  it('does not count a second loss when the countdown resumes after pause', () => {
+    prepareCollision('normal', 2);
+    update();
+    expect(gameState).toBe('lifeLost');
+    pauseGame();
+    resumeGame();
+    expect(sessionTelemetry.snapshot().summary.lifeLosses).toEqual({
+      total: 1, accident: 0, caught: 1, other: 0,
+    });
+    respawnPlayer();
+    expect(hitsObstacles(playerRect())).toBe(false);
   });
 });
 
@@ -228,7 +354,7 @@ describe('update() — state dispatcher', () => {
 // ---------------------------------------------------------------------------
 describe('fixed timestep game loop', () => {
   function simulateOneSecond(refreshRate) {
-    fullReset();
+    resetGameState();
     setTestGameState('playing');
     owner.active = false;
     resetSimulationClock();
@@ -274,7 +400,7 @@ describe('fixed timestep game loop', () => {
   });
 
   function simulateDeterministicGameplay(refreshRate) {
-    fullReset();
+    resetGameState();
     setTestGameState('playing');
     gameMode = 'chaos';
     difficulty = 'chaos';

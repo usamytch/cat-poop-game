@@ -31,7 +31,7 @@ const locationRulePerf = {
   maxSwitchMs: 0,
 };
 
-const _locationMovementResult = { stepX: 0, stepY: 0, onRug: false, onWet: false };
+const _locationMovementResult = { stepX: 0, stepY: 0, onWet: false };
 
 function _resetLocationRulePerf() {
   locationRulePerf.phaseSwitches = 0;
@@ -54,9 +54,7 @@ function getLocationRulePerformanceReport() {
   };
 }
 
-function resetLocationRuleState(key = "none") {
-  locationRuleState.key = key;
-  locationRuleState.actStep = 1;
+function resetLocationPlayerState() {
   locationRuleState.hallCharge = 0;
   locationRuleState.hallDirX = 0;
   locationRuleState.hallDirY = 0;
@@ -66,6 +64,12 @@ function resetLocationRuleState(key = "none") {
   locationRuleState.streetHidden = false;
   locationRuleState.streetRustleCooldown = 0;
   locationRuleState.kitchenBlockedPulse = 0;
+}
+
+function resetLocationRuleState(key = "none") {
+  locationRuleState.key = key;
+  locationRuleState.actStep = 1;
+  resetLocationPlayerState();
   locationRuleState.countryPhase = 0;
   locationRuleState.countryPhaseTicks = 0;
   locationRuleState.countryTransitionFlash = 0;
@@ -223,7 +227,6 @@ function applyLocationPlayerMovementRule(entity, dx, dy, speed) {
   const result = _locationMovementResult;
   result.stepX = dx * speed;
   result.stepY = dy * speed;
-  result.onRug = false;
   result.onWet = false;
 
   if (locationRuleState.key === "hall") {
@@ -244,7 +247,6 @@ function applyLocationPlayerMovementRule(entity, dx, dy, speed) {
       const scale = 1 + (LOCATION_RULES.hall.maxSpeedScale - 1) * locationRuleState.hallCharge;
       result.stepX *= scale;
       result.stepY *= scale;
-      result.onRug = true;
     } else {
       locationRuleState.hallCharge = Math.max(0, locationRuleState.hallCharge - 0.08);
       if (!moving) {

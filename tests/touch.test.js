@@ -13,7 +13,7 @@ import { readFileSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import vm from 'vm';
-import { loadGame, resetGameState, canvasMock } from './setup.js';
+import { loadGame, resetGameState, canvasMock, ctxMock } from './setup.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..');
@@ -107,6 +107,26 @@ describe('touch.js — регрессия: canvas доступен при заг
   it('drawTouchControls экспортируется в window при IS_MOBILE=true', () => {
     loadTouchJS();
     expect(typeof globalThis.drawTouchControls).toBe('function');
+  });
+
+  it('keeps the four corner spawns clear of the touch controls', () => {
+    resetGameState();
+    setTestGameState('playing');
+    loadTouchJS();
+    ctxMock.arc.mockClear();
+    window.drawTouchControls();
+    const circles = ctxMock.arc.mock.calls;
+    expect(circles).toHaveLength(5);
+    const half = FEEDBACK.playerVisualSize / 2;
+    for (const [x, y, radius] of circles) {
+      for (const cx of [half + 3, WORLD.width - half - 3]) {
+        for (const cy of [getPlayBounds().top + half + 3, getPlayBounds().bottom - half - 3]) {
+          const dx = Math.max(0, Math.abs(x - cx) - half);
+          const dy = Math.max(0, Math.abs(y - cy) - half);
+          expect(Math.hypot(dx, dy) - radius - 1.5).toBeGreaterThanOrEqual(16);
+        }
+      }
+    }
   });
 });
 
@@ -285,44 +305,44 @@ describe('touch.js — джойстик обновляет keys{}', () => {
   });
 
   it('touchstart на джойстике не бросает ошибку', () => {
-    // JOY: cx=130, cy=580, outerR=80 → тап в центр
-    expect(() => touchStart(handlers['touchstart'], [makeTouch(130, 580, 1)])).not.toThrow();
+    // JOY: cx=146, cy=580, outerR=80 → тап в центр
+    expect(() => touchStart(handlers['touchstart'], [makeTouch(146, 580, 1)])).not.toThrow();
     // keys — объект из game.js, доступен через vm
     expect(getGameVar('keys')).toBeDefined();
   });
 
   it('touchmove вправо устанавливает ArrowRight=true', () => {
     // Активируем джойстик
-    touchStart(handlers['touchstart'], [makeTouch(130, 580, 1)]);
+    touchStart(handlers['touchstart'], [makeTouch(146, 580, 1)]);
     // Двигаем вправо на 30px (> dead zone 12px)
-    handlers['touchmove']({ preventDefault: vi.fn(), changedTouches: [makeTouch(160, 580, 1)] });
+    handlers['touchmove']({ preventDefault: vi.fn(), changedTouches: [makeTouch(176, 580, 1)] });
     const k = getGameVar('keys');
     expect(k['ArrowRight']).toBe(true);
     expect(k['ArrowLeft']).toBe(false);
   });
 
   it('touchmove влево устанавливает ArrowLeft=true', () => {
-    touchStart(handlers['touchstart'], [makeTouch(130, 580, 1)]);
-    handlers['touchmove']({ preventDefault: vi.fn(), changedTouches: [makeTouch(100, 580, 1)] });
+    touchStart(handlers['touchstart'], [makeTouch(146, 580, 1)]);
+    handlers['touchmove']({ preventDefault: vi.fn(), changedTouches: [makeTouch(116, 580, 1)] });
     const k = getGameVar('keys');
     expect(k['ArrowLeft']).toBe(true);
     expect(k['ArrowRight']).toBe(false);
   });
 
   it('touchmove вверх устанавливает ArrowUp=true', () => {
-    touchStart(handlers['touchstart'], [makeTouch(130, 580, 1)]);
-    handlers['touchmove']({ preventDefault: vi.fn(), changedTouches: [makeTouch(130, 550, 1)] });
+    touchStart(handlers['touchstart'], [makeTouch(146, 580, 1)]);
+    handlers['touchmove']({ preventDefault: vi.fn(), changedTouches: [makeTouch(146, 550, 1)] });
     const k = getGameVar('keys');
     expect(k['ArrowUp']).toBe(true);
     expect(k['ArrowDown']).toBe(false);
   });
 
   it('touchend сбрасывает все стрелки в false', () => {
-    touchStart(handlers['touchstart'], [makeTouch(130, 580, 1)]);
-    handlers['touchmove']({ preventDefault: vi.fn(), changedTouches: [makeTouch(160, 580, 1)] });
+    touchStart(handlers['touchstart'], [makeTouch(146, 580, 1)]);
+    handlers['touchmove']({ preventDefault: vi.fn(), changedTouches: [makeTouch(176, 580, 1)] });
     expect(getGameVar('keys')['ArrowRight']).toBe(true);
 
-    handlers['touchend']({ preventDefault: vi.fn(), changedTouches: [makeTouch(160, 580, 1)] });
+    handlers['touchend']({ preventDefault: vi.fn(), changedTouches: [makeTouch(176, 580, 1)] });
     const k = getGameVar('keys');
     expect(k['ArrowRight']).toBe(false);
     expect(k['ArrowLeft']).toBe(false);
@@ -344,14 +364,14 @@ describe('touch.js — кнопка выстрела', () => {
   });
 
   it('тап по BTN_SHOOT в gameState=playing вызывает shootPoop()', () => {
-    // BTN_SHOOT: cx=1100, cy=590, r=60
-    touchStart(handlers['touchstart'], [makeTouch(1100, 590)]);
+    // BTN_SHOOT: cx=1070, cy=590, r=60
+    touchStart(handlers['touchstart'], [makeTouch(1070, 590)]);
     expect(globalThis.shootPoopCalled_touch).toBe(true);
   });
 
   it('тап по BTN_SHOOT вне игры не вызывает shootPoop()', () => {
     setGameVar('gameState', 'start');
-    touchStart(handlers['touchstart'], [makeTouch(1100, 590)]);
+    touchStart(handlers['touchstart'], [makeTouch(1070, 590)]);
     expect(globalThis.shootPoopCalled_touch).toBe(false);
   });
 });
@@ -368,14 +388,14 @@ describe('touch.js — кнопка мьюта', () => {
   });
 
   it('тап по BTN_MUTE вызывает toggleMute()', () => {
-    // BTN_MUTE: cx=1155, cy=45, r=38
-    touchStart(handlers['touchstart'], [makeTouch(1155, 45)]);
+    // BTN_MUTE: cx=1090, cy=45, r=38
+    touchStart(handlers['touchstart'], [makeTouch(1090, 45)]);
     expect(globalThis.toggleMuteCalled_touch).toBe(true);
   });
 
   it('тап по BTN_MUTE работает в любом gameState', () => {
     setGameVar('gameState', 'playing');
-    touchStart(handlers['touchstart'], [makeTouch(1155, 45)]);
+    touchStart(handlers['touchstart'], [makeTouch(1090, 45)]);
     expect(globalThis.toggleMuteCalled_touch).toBe(true);
   });
 });
@@ -394,7 +414,7 @@ describe('touch.js — пауза обучения', () => {
 
   it('тап по кнопке паузы во время игры вызывает pauseGame()', () => {
     setGameVar('gameState', 'playing');
-    touchStart(handlers['touchstart'], [makeTouch(1070, 45)]);
+    touchStart(handlers['touchstart'], [makeTouch(1000, 45)]);
     expect(globalThis.pauseGameCalled_touch).toBe(true);
   });
 
