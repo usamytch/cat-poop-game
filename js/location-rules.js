@@ -172,6 +172,7 @@ function _notifyCountryGeometryChanged() {
 
 function initLocationRule(progression) {
   resetLocationRuleState(currentLocation.key);
+  armChaosSurge();
   locationRuleState.actStep = progression.actStep;
 
   if (isTutorialActive()) {

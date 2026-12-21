@@ -66,6 +66,7 @@ const ctxMock = {
   translate:               vi.fn(),
   rotate:                  vi.fn(),
   scale:                   vi.fn(),
+  setTransform:            vi.fn(),
   roundRect:               vi.fn(),
   moveTo:                  vi.fn(),
   lineTo:                  vi.fn(),
@@ -92,7 +93,7 @@ const canvasMock = {
 global.document = {
   getElementById: vi.fn((id) => id === 'gameCanvas' ? canvasMock : null),
   addEventListener: vi.fn(),
-  createElement: vi.fn(() => canvasMock),
+  createElement: vi.fn(() => ({ ...canvasMock })),
   hidden: false,
 };
 
@@ -163,6 +164,9 @@ global.AudioContext = MockAudioContext;
 // Используйте вместо локальных reset-функций в каждом тестовом файле.
 // Сбрасывает все глобальные переменные к начальным значениям.
 export function resetGameState() {
+  gameOptions.delete('qa');
+  gameOptions.delete('chaosPlus');
+  chaosSurge = null;
   sessionTelemetry.reset();
   activeReplayScenario = null;
   for (const key of Object.keys(keys)) delete keys[key];
@@ -247,6 +251,7 @@ export function resetGameState() {
   yarnFreezeTimer = 0;
   catnipTimer = 0;
   shootCooldown = 0;
+  hitReliefSpent = 0;
   panicShake = 0;
   alarmTimer = 0;
   panicFlashAlpha = 0;

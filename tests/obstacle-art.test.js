@@ -14,6 +14,45 @@ beforeAll(() => {
 });
 
 describe('obstacle artwork', () => {
+  it('resizes the buffer for CSS size and DPR and invalidates sprites only on change', () => {
+    const full = { width: 1200, height: 700 };
+    for (const scale of [1.25, 2, 3, 4]) {
+      resizeGameCanvas(full, scale);
+      expect(canvas.width).toBe(1200 * Math.min(scale, 3));
+      expect(canvas.height).toBe(700 * Math.min(scale, 3));
+    }
+    const cached = getEmojiCanvas('🐟', 18);
+    expect(resizeGameCanvas(full, 3)).toBe(false);
+    expect(resizeGameCanvas({ width: 0, height: 0 }, 3)).toBe(false);
+    expect(getEmojiCanvas('🐟', 18)).toBe(cached);
+    expect(resizeGameCanvas({ width: 668.57, height: 390 }, 2)).toBe(true);
+    expect([canvas.width, canvas.height]).toEqual([1337, 780]);
+    expect(getEmojiCanvas('🐟', 18)).not.toBe(cached);
+    resizeGameCanvas(full, 1);
+  });
+
+  it('lights the maze without painting over the bricks under the bulb', () => {
+    ctxMock.fillRect.mockClear();
+    _drawBasementBulb(ctxMock);
+    expect(ctxMock.fillRect).not.toHaveBeenCalled();
+  });
+
+  it('draws every wall palette without altering the occupied cells or seed', () => {
+    const cells = [...occupiedCells];
+    const seed = levelSeed;
+    for (const theme of locationThemes) {
+      for (let tier = 0; tier <= (theme.arcadePalettes?.length || 0); tier++) {
+        currentLocation = makeActLocationTheme(theme, tier);
+        ctxMock.save.mockClear();
+        ctxMock.restore.mockClear();
+        _drawBgTo(ctxMock);
+        expect(ctxMock.restore.mock.calls.length).toBe(ctxMock.save.mock.calls.length);
+      }
+    }
+    expect([...occupiedCells]).toEqual(cells);
+    expect(levelSeed).toBe(seed);
+  });
+
   it('clips every furniture drawing to both extremes of its catalog footprint', () => {
     const basement = locationThemes.find(t => t.key === 'basement');
     for (const [type, spec] of Object.entries(obstacleCatalog)) {
@@ -50,7 +89,7 @@ describe('obstacle artwork', () => {
     ctxMock.fill.mockClear();
     drawObstacle(mover);
     expect(ctxMock.fill).not.toHaveBeenCalled();
-    expect(ctxMock.drawImage).toHaveBeenLastCalledWith(expect.anything(), movedX, mover.y);
+    expect(ctxMock.drawImage).toHaveBeenLastCalledWith(expect.anything(), movedX, mover.y, mover.width, mover.height);
     expect(mover.x).toBe(movedX);
   });
 });

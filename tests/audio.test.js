@@ -101,6 +101,24 @@ describe('melody data constants', () => {
     }
   });
 
+  it('adds offbeat doubles and rests only in the hall without shifting the loop', () => {
+    const panic = getLocationMelody('hall', 'panic');
+    const end = getLocationMelody('hall', 'imminent');
+    expect(panic.duration).toBe(_LOCATION_PANIC_MELODIES.hall.duration);
+    expect(end.duration).toBe(_LOCATION_IMMINENT_MELODIES.hall.duration);
+    for (let beat = 0; beat < end.beats; beat += 8) {
+      expect(panic.notes.some(n => n[1] === beat + 6.875)).toBe(true);
+      expect(end.notes.some(n => n[1] === beat)).toBe(true);
+      expect(end.notes.every(n => n[1] >= beat + 8 || n[1] + n[2] <= beat + 7.25)).toBe(true);
+    }
+    expect(getLocationMelody('country', 'panic')).toBe(_LOCATION_PANIC_MELODIES.country);
+    gameOptions.set('qa', '1');
+    gameOptions.set('music', 'classic');
+    expect(getLocationMelody('hall', 'panic')).toBe(_LOCATION_PANIC_MELODIES.hall);
+    gameOptions.delete('music');
+    gameOptions.delete('qa');
+  });
+
   it('panic notes keep the scheduler tuple contract', () => {
     const notes = getLocationMelody('hall', 'panic').notes;
     expect(notes.length).toBeGreaterThan(0);
@@ -288,7 +306,7 @@ describe('panic melody triggered by player urge threshold', () => {
     player.update();
     const channel = _musicChannel;
     expect(channel.mode).toBe('imminent');
-    expect(channel.theme).toBe(_LOCATION_IMMINENT_MELODIES.hall);
+    expect(channel.theme).toBe(_HALL_RHYTHMS.imminent);
     expect(urgencyFeedbackStage).toBe(3);
     player.update();
     expect(_musicChannel).toBe(channel);
@@ -300,8 +318,7 @@ describe('panic melody triggered by player urge threshold', () => {
     player.update();
     expect(_musicChannel.mode).toBe('panic');
 
-    // Симулируем таблетку: резко снижаем срочность
-    player.urge = 50;
+    applyBonus('pill');
     player.update();
 
     expect(_musicChannel.mode).toBe('calm');

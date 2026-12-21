@@ -212,6 +212,22 @@ describe('touch.js — Canvas-кнопки меню и оверлеев', () => 
     handlers = loadTouchJS();
   });
 
+  it('uses the same logical coordinates for a tap and mouse click on a dense screen', () => {
+    canvasMock.width = 2400;
+    canvasMock.height = 1400;
+    canvasMock.getBoundingClientRect.mockReturnValueOnce({ left: 40, top: 10, width: 600, height: 350 });
+    const point = { clientX: 340, clientY: 245 };
+    try {
+      expect(canvasPoint(point)).toEqual({ x: 600, y: 470 });
+      canvasMock.getBoundingClientRect.mockReturnValueOnce({ left: 40, top: 10, width: 600, height: 350 });
+      touchStart(handlers.touchstart, [{ ...point, identifier: 42 }]);
+      expect(globalThis.startGameCalled_btn).toBe(true);
+    } finally {
+      canvasMock.width = 1200;
+      canvasMock.height = 700;
+    }
+  });
+
   it('тап по всей видимой кнопке ИГРАТЬ вызывает startGame()', () => {
     setGameVar('gameState', 'start');
     touchStart(handlers['touchstart'], [makeTouch(470, 500)]);

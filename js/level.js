@@ -812,6 +812,42 @@ function _appendBathroomDryMat(wet, rng) {
   );
 }
 
+// Расширяем готовую дорожку в свободные стороны. Выбор карты, мебель,
+// бонусы и последовательность RNG совпадают с исходной версией.
+function _widenBathroomLane(spawnCol, spawnRow) {
+  if (isQaMode() && gameOptions.get("bath") === "classic") return;
+  const wet = decorItems.find(d => d.ruleKind === "bathroomWet");
+  const dry = decorItems.find(d => d.ruleKind === "bathroomDry");
+  if (!wet || !dry) return;
+  const reserved = _buildDecorReservedCells({
+    fixedDecorationCells:buildLevelVisualReservationCells(currentLocation),
+    spawnZone:makeCellRect(Math.min(spawnCol, GRID_COLS-3), Math.min(spawnRow, GRID_ROWS-3), 3, 3),
+  });
+  for (const bonus of bonuses) {
+    const cell = pixelToCell(bonus.x, bonus.y);
+    addRectCells(reserved, makeCellRect(cell.col-1, cell.row-1, 3, 3));
+  }
+  for (const dir of [-1, 1]) {
+    for (let i = 0; i < 2; i++) {
+      const col = dir < 0 ? wet.col-1 : wet.col+wet.wCells;
+      if (col < 0 || col >= GRID_COLS || setHasRectCells(reserved, makeCellRect(col, wet.row, 1, wet.hCells))) break;
+      if (dir < 0) wet.col--;
+      wet.wCells++;
+    }
+  }
+  wet.x = cellToPixel(wet.col, wet.row).x;
+  wet.width = wet.wCells * GRID;
+  _centerBathroomMat(wet, dry);
+}
+
+function _centerBathroomMat(wet, dry) {
+  dry.hCells = 3;
+  dry.height = dry.hCells * GRID;
+  dry.col = wet.col + Math.floor((wet.wCells - dry.wCells) / 2);
+  dry.row = wet.row + Math.floor((wet.hCells - dry.hCells) / 2);
+  Object.assign(dry, cellToPixel(dry.col, dry.row));
+}
+
 function _generateAuthoredLocationDecor(theme, rng, count, options) {
   const routeTarget = _routeDecorTarget();
 
@@ -2116,6 +2152,7 @@ function generateLevel() {
     bonusRng,
     bestCandidate.report.path
   );
+  if (currentLocation.key === "bathroom") _widenBathroomLane(bestCandidate.spawnCol, bestCandidate.spawnRow);
   if (typeof initLocationRule === "function") initLocationRule(progression);
   if (currentLocation.key === "country" && typeof locationRuleState !== "undefined") {
     locationRuleState.countryConservativePathSteps = bestCandidate.report.pathLengthCells || 0;

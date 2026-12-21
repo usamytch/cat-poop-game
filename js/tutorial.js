@@ -246,7 +246,7 @@ function completeTutorialStage() {
   }
 
   tutorialState.completed = true;
-  tutorialSave.write("1");
+  if (canSaveProgress()) tutorialSave.write("1");
   gameMode = "normal";
   difficulty = "normal";
   setGameState(GameState.TUTORIAL_COMPLETE, { reason: "tutorialFinished" });

@@ -9,7 +9,7 @@ beforeAll(() => {
 
 // Each tab loads the real profile and tutorial declarations once, just as on reload.
 function openTab(storage) {
-  const context = vm.createContext({ localStorage: storage, WORLD, locationThemes });
+  const context = vm.createContext({ localStorage: storage, WORLD, locationThemes, isQaMode, sessionTelemetry: { session: null } });
   for (const file of ['utils', 'tutorial', 'run']) {
     const source = readFileSync(new URL('../js/' + file + '.js', import.meta.url), 'utf8');
     vm.runInContext(source, context);

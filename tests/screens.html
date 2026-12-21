@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <base href="../">
+  <title>Экраны игры</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="favicon-32.png">
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+  <script>
+    // Статичные кадры для браузерной приёмки. Никаких записей в профиль.
+    Object.defineProperty(window, "localStorage", { value:{ getItem:() => null, setItem() {} } });
+    window.requestAnimationFrame = () => 0;
+    for (const type of ["keydown","click","touchstart"]) {
+      window.addEventListener(type, e => e.stopImmediatePropagation(), true);
+    }
+  </script>
+  <script type="module">
+    import { loadBrowserGame } from "./tests/load-browser-game.js";
+    await loadBrowserGame();
+    const screens = ["start","playing","paused","lifeLost","accident","caught","lose","actComplete","win","tutorialComplete"];
+    const params = new URLSearchParams(location.search);
+    const target = params.get("screen") || "start";
+    if (!screens.includes(target)) throw new Error(target);
+    muted = true;
+    globalSeed = 1234567890;
+    level = 150;
+    lives = 9;
+    score = 1234567;
+    gameMode = "normal";
+    if (target !== "start") setGameState(GameState.PLAYING);
+    generateLevel();
+    lifeLostReason = params.get("reason") || "caught";
+    lifeLostTimer = 150;
+    pauseReason = "manual";
+    if (params.has("stage")) {
+      gameMode = "tutorial";
+      tutorialState.active = true;
+      loadTutorialStage(Number(params.get("stage")));
+      tutorialState.bannerTimer = 0;
+    }
+    if (target !== "start") setGameState(target);
+    const count = Number(params.get("choices") ?? 3);
+    currentActReport = { rank:"S", actNumber:31-count, seconds:170, avgUrge:99,
+      hits:178, shots:204, accuracy:87, livesLost:3, riskyBonuses:20 };
+    currentHabitChoices = RUN_HABITS.slice(0,count);
+    selectedHabitKeys = RUN_HABITS.flatMap((h,i) => Array(i<count ? 4 : 5).fill(h.key));
+    runActReports = Array(5).fill(currentActReport);
+    draw();
+    document.title = "Кадр " + target;
+  </script>
+</body>
+</html>

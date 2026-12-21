@@ -862,6 +862,33 @@ describe('generateLevel()', () => {
     }
   });
 
+  it('keeps the bathroom braking mat at the centre without moving furniture or pickups', () => {
+    let wider = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      level = 6 + seed % 5;
+      globalSeed = seed;
+      gameOptions.set('qa', '1');
+      gameOptions.set('bath', 'classic');
+      cheatLocationKey = 'bathroom';
+      generateLevel();
+      const layout = JSON.stringify([obstacles, bonuses, litterBox]);
+      const oldWidth = decorItems.find(d => d.ruleKind === 'bathroomWet').width;
+      gameOptions.delete('qa');
+      gameOptions.delete('bath');
+      cheatLocationKey = 'bathroom';
+      generateLevel();
+      const wet = decorItems.find(d => d.ruleKind === 'bathroomWet');
+      const dry = decorItems.find(d => d.ruleKind === 'bathroomDry');
+      expect(JSON.stringify([obstacles, bonuses, litterBox])).toBe(layout);
+      expect(wet.width).toBeGreaterThanOrEqual(oldWidth);
+      if (wet.width > oldWidth) wider++;
+      expect(Math.abs(dry.x + dry.width / 2 - wet.x - wet.width / 2)).toBeLessThanOrEqual(GRID / 2);
+      expect(Math.abs(dry.y + dry.height / 2 - wet.y - wet.height / 2)).toBeLessThanOrEqual(GRID / 2);
+      expect(dry.hCells).toBe(3);
+    }
+    expect(wider).toBeGreaterThan(0);
+  });
+
   it('keeps every hero ground zone clear of obstacle footprints', () => {
     const cases = [
       { levels:[1,5], key:'hall', ruleKind:'hallRug' },

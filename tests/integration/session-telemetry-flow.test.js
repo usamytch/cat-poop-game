@@ -72,6 +72,38 @@ describe("session telemetry runtime flow", () => {
     expect(sessionTelemetry.snapshot().summary.shots).toBe(1);
   });
 
+  it("keeps a drained JSON replay read-only until a scored seed restart", () => {
+    runMode = "campaign";
+    startGame(4321);
+    shootPoop();
+    const before = JSON.stringify(runProfile);
+    replaySessionScenario(exportSessionTelemetry());
+    update();
+    expect(activeReplayScenario).toBeNull();
+    expect(runTotalMetrics.shots).toBe(1);
+    stats.discoverLocation("basement");
+    loseLife("accident");
+    respawnPlayer();
+    level = RUN.campaignLevels;
+    completeScoredLevel();
+    expect(gameState).toBe("win");
+    expect(JSON.stringify(runProfile)).toBe(before);
+    const down = window.addEventListener.mock.calls.find(call => call[0] === "keydown")[1];
+    down({ key: "r" });
+    expect(globalSeed).toBe(4321);
+    loseLife("caught");
+    expect(stats.totalCaught).toBe(JSON.parse(before).totals.caught + 1);
+  });
+
+  it("keeps the tutorial marker unchanged during replay", () => {
+    gameMode = "tutorial";
+    startGame(1234);
+    replaySessionScenario(exportSessionTelemetry());
+    const before = tutorialSave.value;
+    for (const stage of TUTORIAL_STAGES) completeTutorialStage();
+    expect(tutorialSave.value).toBe(before);
+  });
+
   it("replays an act habit while gameplay simulation is stopped", () => {
     startGame(777);
     currentHabitChoices = RUN_HABITS.slice(0, 3);

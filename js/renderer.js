@@ -5,6 +5,13 @@
 // OPT 5: Date.now() один раз за кадр
 let _now = 0;
 
+watchCanvasSize(() => {
+  if (_bgCanvas) {
+    rebuildBgLayer();
+    draw();
+  }
+});
+
 // ===== DEBUG: Grid-node overlay (Shift+G) =====
 // Показывает: красные точки = A* путь, синяя линия = текущий сегмент (currentNode→nextNode),
 // зелёная точка = nextNode, оранжевые точки = nodeQueue, прогресс-бар сегмента.
@@ -170,7 +177,7 @@ function draw() {
     ? simulationTimeMs
     : Date.now();
 
-  ctx.setTransform(1,0,0,1,0,0);
+  ctx.setTransform(canvas.width / WORLD.width, 0, 0, canvas.height / WORLD.height, 0, 0);
   ctx.clearRect(0,0,WORLD.width,WORLD.height);
 
   const _urgeRatio = player.urge / player.maxUrge;
@@ -185,16 +192,19 @@ function draw() {
   // World-only distortion. HUD and overlays keep stable geometry.
   ctx.save();
   if (_inPanic) {
+    // При наклоне сцены верхние углы выходят из-под фона.
+    ctx.fillStyle = currentLocation.palette.wall;
+    ctx.fillRect(0,0,WORLD.width,20);
     const _waveIntensity=clamp((_urgeRatio-0.75)/0.25,0,1);
     const _skew=Math.sin(_now*0.004)*0.010*_waveIntensity;
     const _breath=urgencyFeedbackStage>=3 ? 1-Math.sin(_now*0.010)*0.007*_waveIntensity : 1;
     const playH=getPlayBounds().bottom;
-    ctx.setTransform(1,_skew,0,_breath,0,(1-_breath)*playH/2);
+    ctx.transform(1,_skew,0,_breath,0,(1-_breath)*playH/2);
   }
 
   // OPT 4: Рисуем статичный слой одним drawImage
   if (_bgCanvas) {
-    ctx.drawImage(_bgCanvas, 0, 0);
+    ctx.drawImage(_bgCanvas, 0, 0, WORLD.width, WORLD.height);
   } else {
     // Fallback если bgCanvas ещё не создан (первый кадр до generateLevel)
     _drawStaticSceneTo(ctx);
@@ -229,6 +239,4 @@ function draw() {
 
   // Debug: steering overlay (Shift+G) — поверх всего, только в playing
   if (gameState === GameState.PLAYING) _drawSteeringDebug();
-
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
 }

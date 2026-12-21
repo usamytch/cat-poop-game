@@ -437,6 +437,7 @@ class SessionTelemetry {
   reset() {
     this.active = false;
     this.session = null;
+    this.modified = false;
     this.summary = emptySummary();
     this.events.clear();
     this.actions.clear();
@@ -473,6 +474,10 @@ class SessionTelemetry {
     this.lastTick = Math.max(this.lastTick, actionTick);
     this.actions.push(Object.freeze({ tick: actionTick, type: "key", key, active: next }));
     return true;
+  }
+
+  recordChaosPlus(tick, level, phase, detour = 0) {
+    if (this.active) this._appendEvent(safeTick(tick), "chaosPlus", { level, phase, detour });
   }
 
   recordAction(type, tick, details = {}) {
@@ -519,7 +524,8 @@ class SessionTelemetry {
       eventLog: this.events.toArray(),
       droppedEventRecords: this.events.dropped,
       scenario: {
-        complete: this.actions.dropped === 0,
+        complete: !this.modified && this.actions.dropped === 0,
+        modified: this.modified,
         droppedActionRecords: this.actions.dropped,
         seed: this.session ? this.session.seed : 0,
         gameMode: this.session ? this.session.gameMode : "normal",
@@ -725,6 +731,6 @@ function installSessionTelemetryRuntime(target = globalThis, limits) {
   }
 
   loadClassicScript("js/game-event-handlers.js?v=1")
-    .then(() => loadClassicScript("js/game.js?v=28"))
+    .then(() => loadClassicScript("js/game.js?v=29"))
     .catch(error => console.error("[FILE BOOTSTRAP]", error));
 })(globalThis.__CPG_FILE_RUNTIME__, globalThis);

@@ -4,6 +4,7 @@
 
 const poops = [];
 let shootCooldown = 0;
+let hitReliefSpent = 0;
 let lastDir = {x:1, y:0};
 
 function getShotAim() {
@@ -42,7 +43,7 @@ function shootPoop(actionTick = getNextSimulationTick()) {
     dy: aim.dy,
   });
   if (shouldRecordRunStats()) {
-    stats.totalPoops++;
+    if (canSaveProgress()) stats.totalPoops++;
     recordRunShot();
   }
   tutorialOnShotFired();
@@ -85,12 +86,12 @@ function updatePoops() {
       comboTimer = getRunComboWindowTicks();
       recordRunHit();
 
-      // Попадание снижает срочность
-      player.urge = clamp(
-        player.urge - DIFF[difficulty].hitUrgeReduce * getRunHitReliefScale(),
-        0,
-        player.maxUrge
-      );
+      // Полная отдача за серию из трёх попаданий. Дальше запас
+      // восстанавливается лишь на часть естественного роста срочности.
+      const reward = DIFF[difficulty].hitUrgeReduce * getRunHitReliefScale();
+      const relief = Math.min(player.urge, reward, Math.max(0, 3 * reward - hitReliefSpent));
+      player.urge -= relief;
+      hitReliefSpent += relief;
 
       // Добавляем какашку на лицо хозяина
       owner.poopHits++;

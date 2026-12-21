@@ -3,10 +3,9 @@
 // ==========================================
 
 // ===== ОПРЕДЕЛЕНИЕ УСТРОЙСТВА =====
-const FORCE_TOUCH_QA = !!(
-  window.location && typeof URLSearchParams !== "undefined" &&
-  new URLSearchParams(window.location.search || "").get("touch") === "1"
-);
+const gameOptions = new URLSearchParams(window.location?.search || "");
+const FORCE_TOUCH_QA = gameOptions.get("touch") === "1";
+function isQaMode() { return gameOptions.get("qa") === "1"; }
 const IS_MOBILE = FORCE_TOUCH_QA || ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
 
 // Canvas init здесь — до touch.js, который регистрирует canvas.addEventListener

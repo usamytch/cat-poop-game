@@ -574,6 +574,51 @@ describe('keyboard input handling', () => {
     keys[key] = false;
   }
 
+  it('keeps shifted movement and Caps Lock out of diagnostics and ignores repeated confirmations', () => {
+    const listener = type => window.addEventListener.mock.calls.find(call => call[0] === type)[1];
+    const down = listener('keydown');
+    const up = listener('keyup');
+    startGame(123);
+    for (const key of 'DAWS') {
+      down({ key, code: 'Key' + key, shiftKey: true });
+      expect([level, gameState, currentLocation.key]).toEqual([1, 'playing', 'hall']);
+      expect(keys[key.toLowerCase()]).toBe(true);
+      up({ key: key.toLowerCase(), code: 'Key' + key });
+      expect(keys[key.toLowerCase()]).toBe(false);
+    }
+    gameOptions.set('qa', '1');
+    down({ key: 'D', code: 'KeyD', shiftKey: false });
+    expect(level).toBe(1);
+    keydown('P');
+    down({ key: 'P', repeat: true, preventDefault() {} });
+    expect(gameState).toBe('paused');
+    keydown('P');
+    down({ key: 'A', code: 'KeyA', shiftKey: true });
+    expect(keys.a).toBeFalsy();
+    down({ key: ' ', repeat: true, preventDefault() {} });
+    expect(gameState).toBe('actComplete');
+  });
+
+  it.each([['B', 9, 'corridor'], ['D', 20, 'dfs']])('opens QA basement %s with immediate pursuit', (key, target, maze) => {
+    const down = window.addEventListener.mock.calls.find(call => call[0] === 'keydown')[1];
+    const event = { key, code: 'Key' + key, shiftKey: true };
+    const before = JSON.stringify(runProfile);
+    down(event);
+    expect(gameState).toBe('start');
+    gameOptions.set('qa', '1');
+    down(event);
+    expect(() => replaySessionScenario(exportSessionTelemetry())).toThrow(/incomplete/);
+    expect([level, currentLocation.key, basementMode]).toEqual([target, 'basement', maze]);
+    expect(owner.active).toBe(true);
+    expect(['chase', 'search']).toContain(owner.awarenessState);
+    const start = [owner.x, owner.y];
+    update();
+    expect([owner.x, owner.y]).not.toEqual(start);
+    shootPoop();
+    loseLife('caught');
+    expect(JSON.stringify(runProfile)).toBe(before);
+  });
+
   it('keeps telemetry export behind the full diagnostic chord', () => {
     startGame(24680);
     const handler = window.addEventListener.mock.calls.find(call => call[0] === 'keydown')[1];
@@ -584,6 +629,9 @@ describe('keyboard input handling', () => {
     expect(exportSpy).not.toHaveBeenCalled();
 
     const preventDefault = vi.fn();
+    handler({ key:'J', code:'KeyJ', ctrlKey:true, altKey:true, shiftKey:true, preventDefault });
+    expect(exportSpy).not.toHaveBeenCalled();
+    gameOptions.set('qa', '1');
     handler({ key:'J', code:'KeyJ', ctrlKey:true, altKey:true, shiftKey:true, preventDefault });
     expect(exportSpy).toHaveBeenCalledTimes(1);
     expect(preventDefault).toHaveBeenCalledTimes(1);

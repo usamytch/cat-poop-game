@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <base href="../">
+  <title>Замер Cat Poop Game</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="favicon-32.png">
+  <style>
+    canvas { visibility:hidden; }
+    section { position:fixed; inset:0; margin:auto; height:fit-content; width:fit-content;
+      max-height:90vh; max-width:94vw; overflow:auto; background:#392837; color:#fff1ce;
+      border:2px solid #ffc778; border-radius:20px; text-align:center; padding:16px; }
+    table { border-spacing:16px 12px; margin:0 auto 4px; }
+    button { font:bold 18px Arial; background:#ffd88b; color:#392837; border:0;
+      border-radius:14px; padding:12px 24px; cursor:pointer; }
+    p { margin:0 0 16px; }
+    @media (max-height:450px) { section { font-size:14px; } }
+  </style>
+</head>
+<body>
+  <div id="rotate-overlay"><p>Поверни телефон горизонтально</p></div>
+  <canvas id="gameCanvas"></canvas>
+  <section>
+    <p id="status">Четыре сцены по 5 секунд. Оставь вкладку открытой.</p>
+    <table hidden>
+      <thead><tr><th>Сцена</th><th>FPS</th><th>Кадр</th><th>CPU</th><th>Ввод</th><th>Ответы</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <button disabled>Начать замер</button>
+  </section>
+  <script type="module">
+    import { loadBrowserGame } from "./tests/load-browser-game.js";
+    Object.defineProperty(window, "localStorage", { value:{ getItem:() => null, setItem() {} } });
+    await loadBrowserGame();
+    gameOptions.set("qa", "1");
+    const panel = document.querySelector("section");
+    const status = document.querySelector("#status");
+    const button = document.querySelector("button");
+    const table = document.querySelector("table");
+    const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
+    const scenes = [["Паника", 1], ["Дача", 25], ["Коридоры", 9], ["Лабиринт", 20]];
+
+    async function measure(name, target) {
+      cheatBasement = target === 9;
+      cheatDfs = target === 20;
+      debugJumpToLevel(target, target === 25 ? "country" : target === 1 ? "hall" : "");
+      if (target === 1) player.urge = 86;
+      // Keep the sprite away from the screen clamp, including panic shake.
+      const centre = player.x + (player.x < WORLD.width/2 ? 20 : -20);
+      if (hitsObstacles(playerRect(centre, player.y))) throw new Error("Старт занят");
+      player.x = centre;
+      const responses = [];
+      let attempts = 0, pending = null;
+      await nextFrame();
+      perfMonitor.start(name);
+      // GameLoop requests its frame before this observer. Measure from a
+      // synthetic key change to the first drawn displacement in that direction.
+      const timer = setInterval(() => {
+        if (pending) setGameplayInputKey(pending.key, false);
+        attempts++;
+        const dir = player.x <= centre ? 1 : -1;
+        const key = dir > 0 ? "ArrowRight" : "ArrowLeft";
+        pending = { key, dir, x:player.x, start:performance.now() };
+        setGameplayInputKey(key, true);
+      }, 237);
+      try {
+        while (perfMonitor.enabled) {
+          await nextFrame();
+          if (gameState !== GameState.PLAYING || level !== target || !canvas.clientWidth) {
+            throw new Error(name + " — сцена прервалась, повтори замер");
+          }
+          if (pending && (player.x - pending.x) * pending.dir > 0) {
+            responses.push(performance.now() - pending.start);
+            setGameplayInputKey(pending.key, false);
+            pending = null;
+          }
+        }
+      } finally {
+        clearInterval(timer);
+        clearInputState();
+        perfMonitor.finish();
+      }
+      const report = perfMonitor.lastReport;
+      const row = table.tBodies[0].insertRow();
+      const p95 = values => values.p95.toFixed(1);
+      const cells = [name, report.approximateFps.toFixed(0), p95(report.frameMs), p95(report.cpuMs),
+        responses.length ? p95(_perfSummary(responses)) : "—", responses.length + "/" + attempts];
+      for (const cell of cells) row.insertCell().textContent = cell;
+    }
+
+    button.addEventListener("keydown", event => event.stopPropagation());
+    button.disabled = false;
+    button.onclick = async () => {
+      button.disabled = true;
+      panel.hidden = true;
+      canvas.style.visibility = "visible";
+      table.tBodies[0].replaceChildren();
+      try {
+        gameMode = "normal";
+        resumeAudio();
+        startGame(34);
+        for (const [name, target] of scenes) await measure(name, target);
+        status.textContent = canvas.width + "×" + canvas.height + " · P95 в мс · программный ввод до отрисовки";
+      } catch (error) {
+        status.textContent = error.message;
+      } finally {
+        pauseGame("manual");
+        canvas.style.visibility = "hidden";
+        table.hidden = false;
+        panel.hidden = false;
+        button.textContent = "Повторить";
+        button.disabled = false;
+      }
+    };
+  </script>
+</body>
+</html>

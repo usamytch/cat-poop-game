@@ -3,7 +3,7 @@
 // Urge growth, shooting reduction, pill, accident, panic
 // ==========================================
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
-import { loadGame, resetPlayingState } from '../setup.js';
+import { loadGame, resetPlayingState, hitOwner } from '../setup.js';
 
 beforeAll(() => {
   loadGame();
@@ -130,5 +130,26 @@ describe('Panic mode', () => {
     const shake80 = panicShake;
 
     expect(shake90).toBeGreaterThan(shake80);
+  });
+});
+
+describe('sustained perfect accuracy', () => {
+  it.each(['normal', 'chaos'])('cannot cancel natural growth in %s even with every shot landing', mode => {
+    difficulty = mode;
+    level = 27;
+    selectedHabitKeys = Array(5).fill('rapid_fire');
+    player.urge = 50;
+    owner.active = true;
+    owner.x = 800;
+    owner.y = 300;
+    const cooldown = getRunShootCooldown(22);
+    for (let tick = 0; tick < 1200; tick++) {
+      player.update();
+      if (tick % cooldown === 0) hitOwner();
+    }
+    const growth = 20 * DIFF[mode].urgeRate * getUrgeScale(level);
+    expect(player.urge).toBeGreaterThanOrEqual(50 + growth * 0.40 - 3 * DIFF[mode].hitUrgeReduce - 1e-8);
+    expect(player.urge).toBeLessThan(50 + growth);
+    expect(runTotalMetrics.hits).toBe(Math.ceil(1200 / cooldown));
   });
 });

@@ -50,6 +50,18 @@ describe('unified bottom HUD', () => {
     expect(labels).toContain('0%');
   });
 
+  it('announces the CHAOS+ rate without changing the displayed urge', () => {
+    player.urge = 47;
+    chaosSurge = { tick: -72, pill: {} };
+    drawUI();
+    expect(drawnLabels()).toContain('Рост ×2 через 1,2 с');
+    expect(drawnLabels()).toContain('БЕРИ 💊');
+    expect(drawnLabels()).toContain('47%');
+    chaosSurge.tick = 0;
+    drawUI();
+    expect(drawnLabels()).toContain('Рост ×2 ещё 3,0 с');
+  });
+
   it('does not render record or mute indicators in the gameplay HUD', () => {
     drawUI();
     const labels = drawnLabels().join(' | ');
@@ -196,6 +208,14 @@ describe('run overlays', () => {
     expect(labels).toContain('← / → — выбрать  ·  Enter — подтвердить  ·  1 / 2 / 3 — сразу');
   });
 
+  it('does not present neutral grade points as shot accuracy', () => {
+    setTestGameState('actComplete');
+    currentActReport = _buildActReport(31);
+    drawOverlay();
+    expect(drawnLabels()).toContain('Без выстрелов');
+    expect(drawnLabels()).not.toContain('50% · 0/0');
+  });
+
   it('centers the final late-game upgrade and shows its real next tier', () => {
     setTestGameState('actComplete');
     currentActReport = {
@@ -214,6 +234,7 @@ describe('run overlays', () => {
 
     expect(currentHabitChoices.map(habit => habit.key)).toEqual(['swift_paws']);
     expect(labels).toContain('УРОВЕНЬ V / V');
+    expect(labels).toContain('Enter или 1 — подтвердить');
     expect(labels).not.toContain('Все четыре привычки уже выбраны');
     expect(targets[0].x + targets[0].w / 2).toBe(WORLD.width / 2);
   });
@@ -288,6 +309,19 @@ describe('run overlays', () => {
 });
 
 describe('start screen', () => {
+  it('keeps the Play label stationary throughout the pulse', () => {
+    setTestGameState('start');
+    ctxMock.scale.mockClear();
+    for (const time of [0, Math.PI / .006, Math.PI / .002]) {
+      _now = time;
+      drawStartScreen();
+    }
+    const buttons = ctxMock.fillText.mock.calls.filter(([text]) => text === '▶  ИГРАТЬ');
+    expect(buttons).toHaveLength(3);
+    expect(buttons.every(([, x, y]) => x === 600 && y === 480)).toBe(true);
+    expect(ctxMock.scale).not.toHaveBeenCalled();
+  });
+
   it('uses selection borders without blue dashed focus rings', () => {
     setTestGameState('start');
     drawStartScreen();

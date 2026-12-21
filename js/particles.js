@@ -28,8 +28,9 @@ function getEmojiCanvas(emoji, size) {
   if (_emojiCache.has(key)) return _emojiCache.get(key);
   const ec = document.createElement('canvas');
   const pad = 4;
-  ec.width = ec.height = size + pad * 2;
+  ec.width = ec.height = Math.ceil((size + pad * 2) * canvas.width / WORLD.width);
   const ectx = ec.getContext('2d');
+  ectx.scale(ec.width / (size + pad * 2), ec.height / (size + pad * 2));
   ectx.font = size + 'px Arial';
   ectx.textAlign = 'center';
   ectx.textBaseline = 'middle';
@@ -41,8 +42,8 @@ function getEmojiCanvas(emoji, size) {
 // Рисует emoji через кэш (быстрее fillText)
 function drawEmoji(emoji, x, y, size) {
   const ec = getEmojiCanvas(emoji, size);
-  const half = ec.width / 2;
-  ctx.drawImage(ec, x - half, y - half);
+  const half = size / 2 + 4;
+  ctx.drawImage(ec, x - half, y - half, half * 2, half * 2);
 }
 
 function spawnConfetti(cx, cy) {
@@ -125,8 +126,8 @@ function drawOverlayParticles() {
     // OPT 6: используем emoji-кэш вместо fillText
     const size = Math.round(p.size);
     const ec = getEmojiCanvas(p.emoji, size);
-    const half = ec.width / 2;
-    ctx.drawImage(ec, -half, -half + size / 3);
+    const half = size / 2 + 4;
+    ctx.drawImage(ec, -half, -half + size / 3, half * 2, half * 2);
     ctx.restore();
   }
   ctx.globalAlpha = 1;
@@ -195,8 +196,7 @@ function drawPawTrails() {
       ctx.shadowBlur = 10;
     }
     // OPT 6: emoji-кэш — drawImage вместо fillText
-    const ec = getEmojiCanvas(t.style === "spark" ? "✨" : "🐾", t.size);
-    ctx.drawImage(ec, t.x - ec.width / 2, t.y - ec.height / 2);
+    drawEmoji(t.style === "spark" ? "✨" : "🐾", t.x, t.y, t.size);
     ctx.restore();
   }
   ctx.globalAlpha = 1;

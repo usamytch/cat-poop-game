@@ -42,17 +42,6 @@ if (IS_MOBILE) {
   const BTN_MUTE = { cx: 1090, cy: 45, r: 38 };
   const BTN_PAUSE = { cx: 1000, cy: 45, r: 32 };
 
-  // ===== ВСПОМОГАТЕЛЬНАЯ ФУНКЦИЯ: canvas-координаты из touch =====
-  function canvasCoords(touch) {
-    const rect = canvas.getBoundingClientRect();
-    const scaleX = canvas.width  / rect.width;
-    const scaleY = canvas.height / rect.height;
-    return {
-      x: (touch.clientX - rect.left) * scaleX,
-      y: (touch.clientY - rect.top)  * scaleY,
-    };
-  }
-
   // ===== ВСПОМОГАТЕЛЬНАЯ ФУНКЦИЯ: попадание в круг =====
   function inCircle(px, py, cx, cy, r) {
     const dx = px - cx, dy = py - cy;
@@ -81,7 +70,7 @@ if (IS_MOBILE) {
   canvas.addEventListener("touchstart", e => {
     e.preventDefault();
     for (const touch of e.changedTouches) {
-      const { x, y } = canvasCoords(touch);
+      const { x, y } = canvasPoint(touch);
 
       // Кнопка мьюта — всегда первой, в любом состоянии
       if (inCircle(x, y, BTN_MUTE.cx, BTN_MUTE.cy, BTN_MUTE.r)) {
@@ -129,7 +118,7 @@ if (IS_MOBILE) {
     e.preventDefault();
     for (const touch of e.changedTouches) {
       if (touch.identifier === JOY.touchId) {
-        const { x, y } = canvasCoords(touch);
+        const { x, y } = canvasPoint(touch);
         // Ограничиваем ручку радиусом внешнего кольца
         const dx = x - JOY.cx, dy = y - JOY.cy;
         const dist = Math.sqrt(dx*dx + dy*dy);
@@ -186,9 +175,9 @@ if (IS_MOBILE) {
     ctx.globalAlpha = controlOpacity(BTN_MUTE);
     ctx.beginPath();
     ctx.arc(BTN_MUTE.cx, BTN_MUTE.cy, BTN_MUTE.r, 0, Math.PI*2);
-    ctx.fillStyle = muted ? "rgba(255,80,80,0.75)" : "rgba(30,30,30,0.60)";
+    ctx.fillStyle = muted ? "rgba(174,69,55,0.86)" : "rgba(48,35,49,0.72)";
     ctx.fill();
-    ctx.strokeStyle = muted ? "rgba(255,120,120,0.9)" : "rgba(255,255,255,0.45)";
+    ctx.strokeStyle = muted ? "rgba(255,171,127,0.9)" : "rgba(255,241,206,0.72)";
     ctx.lineWidth = 2.5;
     ctx.stroke();
     ctx.font = "26px Arial";
@@ -199,9 +188,9 @@ if (IS_MOBILE) {
       ctx.globalAlpha = controlOpacity(BTN_PAUSE);
       ctx.beginPath();
       ctx.arc(BTN_PAUSE.cx, BTN_PAUSE.cy, BTN_PAUSE.r, 0, Math.PI*2);
-      ctx.fillStyle = "rgba(30,30,30,0.60)";
+      ctx.fillStyle = "rgba(48,35,49,0.72)";
       ctx.fill();
-      ctx.strokeStyle = "rgba(255,255,255,0.45)";
+      ctx.strokeStyle = "rgba(255,241,206,0.72)";
       ctx.lineWidth = 2.5;
       ctx.stroke();
       ctx.font = "bold 22px Arial";
@@ -253,21 +242,6 @@ if (IS_MOBILE) {
       ctx.textAlign = "center";
       ctx.fillText(tutorialCanShoot() ? BTN_SHOOT.label : "🔒", BTN_SHOOT.cx, BTN_SHOOT.cy + 13);
 
-    } else if (gameState === GameState.START) {
-      // На стартовом mobile-экране renderer оставляет место этой кнопке.
-      const play = START_MENU_LAYOUT.play;
-      const t = Date.now() * 0.003;
-      const sc = 1 + Math.sin(t) * 0.04;
-      ctx.translate(play.x+play.w/2, play.y+play.h/2);
-      ctx.scale(sc, sc);
-      ctx.beginPath();
-      ctx.roundRect(-play.w/2, -play.h/2, play.w, play.h, play.h/2);
-      ctx.fillStyle = "#ffd54f";
-      ctx.fill();
-      ctx.font = "bold 26px Arial";
-      ctx.fillStyle = "#1a1a2e";
-      ctx.textAlign = "center";
-      ctx.fillText("▶ ИГРАТЬ", 0, 10);
     }
 
     ctx.restore();

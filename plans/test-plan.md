@@ -6,6 +6,7 @@
 
 ```bash
 npm test
+npm run test:trials
 npm run test:monte-carlo
 ```
 
@@ -15,6 +16,13 @@ npm run test:monte-carlo
 npx vitest run tests/owner-grid.test.js
 npx vitest run tests/integration/play-feel-regression.test.js
 ```
+
+## Повторяемые проверки P1 и P2
+
+- `npm run test:trials` запускает [заезды с управлением](../tests/field-trials.test.js) и [30 виртуальных минут](../tests/endless-soak.test.js) в отдельных процессах с доступной сборкой мусора. Для обычного набора эти тесты отключены.
+- [Кадры](../tests/screens.html?screen=actComplete&choices=1&touch=1) по HTTP поддерживают `screen`, `choices=0…3`, `stage=0…2` и `touch=1`. Для проверки реального ввода открой [диагностику](../index.html?qa=1), запускай уровни и выбирай карточки. На 150 остаётся одна, на 155 только «Продолжить».
+- [Стенд](../tests/performance.html) измеряет CPU, интервал кадров и время от программной смены направления до отрисовки смещения. На физическом устройстве отдельно проверь джойстик, перекрытия и задержку от касания.
+- [Тесты CHAOS+](../tests/chaos-plus.test.js) проверяют 72 такта предупреждения, 180 тактов ускорения, таблетку, паузу, потерю жизни и запуск без флага. Числа для сравнения приведены в [плане](game-upgrade-plan.md).
 
 ## Основные группы тестов
 

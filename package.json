@@ -8,6 +8,7 @@
     "test": "npm run test:fast",
     "test:fast": "vitest run",
     "test:monte-carlo": "CPG_MONTE_CARLO=1 vitest run tests/level-quality.monte-carlo.test.js tests/owner-behavior.monte-carlo.test.js --pool=forks",
+    "test:trials": "CPG_TRIALS=1 vitest run tests/field-trials.test.js tests/endless-soak.test.js --pool=forks",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage"
   },

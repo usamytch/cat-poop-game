@@ -2,6 +2,48 @@
 // UTILS — shared helpers
 // ==========================================
 
+// Мир, клики и тапы остаются в 1200×700 при любом размере буфера.
+function canvasPoint(event) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: (event.clientX - rect.left) * WORLD.width / rect.width,
+    y: (event.clientY - rect.top) * WORLD.height / rect.height,
+  };
+}
+
+function resizeGameCanvas(rect, density) {
+  if (!rect.width || !rect.height) return false;
+  // Два полноэкранных буфера при 3× занимают около 58 МиБ без копий GPU.
+  const scale = Math.min(density, 3 * WORLD.width / rect.width);
+  const width = Math.max(1, Math.round(rect.width * scale));
+  const height = Math.max(1, Math.round(rect.height * scale));
+  if (canvas.width === width && canvas.height === height) return false;
+  canvas.width = width;
+  canvas.height = height;
+  ctx.setTransform(width / WORLD.width, 0, 0, height / WORLD.height, 0, 0);
+  _emojiCache.clear();
+  _movingSprites = new WeakMap();
+  return true;
+}
+
+function watchCanvasSize(onResize) {
+  function sync() {
+    if (resizeGameCanvas(canvas.getBoundingClientRect(), window.devicePixelRatio || 1)) onResize();
+  }
+  function watchDensity() {
+    if (!window.matchMedia) return;
+    const query = window.matchMedia("(resolution: " + window.devicePixelRatio + "dppx)");
+    query.addEventListener?.("change", () => {
+      sync();
+      watchDensity();
+    }, { once:true });
+  }
+  sync();
+  watchDensity();
+  if (typeof ResizeObserver !== "undefined") new ResizeObserver(sync).observe(canvas);
+  window.addEventListener("resize", sync);
+}
+
 function createSaveSlot(key) {
   let value = null;
   let writable = true;

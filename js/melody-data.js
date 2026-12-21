@@ -243,7 +243,35 @@ Object.keys(_LOCATION_MELODIES).forEach(function(key) {
   _LOCATION_IMMINENT_MELODIES[key] = _makeImminentTheme(_LOCATION_MELODIES[key]);
 });
 
+// У Зала тот же цикл и темп. Двойная затактовая сбивка в панике
+// сменяется короткой тишиной перед акцентом на последней стадии.
+function _hallRhythm(theme, imminent) {
+  const notes = [];
+  for (const note of theme.notes) {
+    const end = (Math.floor(note[1] / 8) + 1) * 8;
+    const duration = Math.min(note[2], end - note[1] - (imminent ? 0.75 : 0));
+    if (duration >= 0.08) notes.push([note[0], note[1], duration, ...note.slice(3)]);
+  }
+  for (let beat = 0; beat < theme.beats; beat += 8) {
+    const root = [36, 43, 41, 36][beat / 8];
+    if (imminent) {
+      _addSequence(notes, [root, root+12, root+19], beat, 0.25, 0.20, 0.051, "triangle");
+    } else {
+      _addSequence(notes, [root+19, root+12], beat+6.5, 0.375, 0.20, 0.042, "square");
+    }
+  }
+  notes.sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+  return { ...theme, notes };
+}
+
+const _HALL_RHYTHMS = {
+  panic: _hallRhythm(_LOCATION_PANIC_MELODIES.hall, false),
+  imminent: _hallRhythm(_LOCATION_IMMINENT_MELODIES.hall, true),
+};
+
 function getLocationMelody(locationKey, mode) {
+  if (locationKey === "hall" && (mode === "panic" || mode === "imminent") &&
+      !(isQaMode() && gameOptions.get("music") === "classic")) return _HALL_RHYTHMS[mode];
   const catalog = mode === "imminent"
     ? _LOCATION_IMMINENT_MELODIES
     : mode === "panic"

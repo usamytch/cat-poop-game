@@ -10,9 +10,12 @@ let _bgCtx = null;
 function _ensureBgCanvas() {
   if (!_bgCanvas) {
     _bgCanvas = document.createElement('canvas');
-    _bgCanvas.width  = WORLD.width;
-    _bgCanvas.height = WORLD.height;
     _bgCtx = _bgCanvas.getContext('2d');
+  }
+  if (_bgCanvas.width !== canvas.width || _bgCanvas.height !== canvas.height) {
+    _bgCanvas.width = canvas.width;
+    _bgCanvas.height = canvas.height;
+    _bgCtx.setTransform(canvas.width / WORLD.width, 0, 0, canvas.height / WORLD.height, 0, 0);
   }
 }
 
@@ -36,22 +39,6 @@ function _drawStaticSceneTo(bctx) {
       currentLocation.decorations.includes("bulb")) {
     _drawBasementBulb(bctx);
   }
-}
-
-// Вспомогательная rrect для произвольного контекста
-function _rrectTo(bctx, x, y, w, h, r, fill) {
-  bctx.fillStyle = fill;
-  bctx.beginPath();
-  bctx.roundRect(x, y, w, h, r);
-  bctx.fill();
-}
-
-function _strokeRrectTo(bctx, x, y, w, h, r, stroke, lineWidth) {
-  bctx.strokeStyle = stroke;
-  bctx.lineWidth = lineWidth;
-  bctx.beginPath();
-  bctx.roundRect(x, y, w, h, r);
-  bctx.stroke();
 }
 
 function _softLineTo(bctx, x1, y1, x2, y2, stroke, lineWidth) {
@@ -281,10 +268,15 @@ function _drawDecorItemTo(bctx, d) {
       break;
     }
     case "bathmat": {
-      const { box } = _obstacleBrush(bctx);
+      const { box, oval } = _obstacleBrush(bctx);
       bctx.globalAlpha = 1;
       box(x+3,y+3,w-6,h-6,12,"#fff1c8","#c48355",2);
       for (const left of [x+16,x+w-24]) box(left,y+4,8,h-8,2,"#d9875e");
+      if (h >= 100) {
+        const cx = x+w/2, cy = y+h/2;
+        oval(cx,cy+10,18,13,"#eab382");
+        for (const dx of [-20,-7,7,20]) oval(cx+dx,cy-(Math.abs(dx) === 7 ? 14 : 6),5,7,"#eab382");
+      }
       break;
     }
     case "tiles_decor": {
@@ -1000,6 +992,175 @@ function _drawGroundTo(c) {
 }
 
 // ===== ФОН ЛОКАЦИИ =====
+// Та же кисть, что у мебели, но без тёмной опорной кромки.
+// Все силуэты вписаны в уже зарезервированные области getFixedDecorationRects.
+function _drawWallObjects(c) {
+  const { key, palette:p, decorations } = currentLocation;
+  const { box, oval, line } = _obstacleBrush(c);
+  const wash = (color, amount = .32) => _mixHexColors(color, p.wall, amount);
+  const ink = wash(_mixHexColors("#49303a", p.trim, .54), .24);
+  const wood = wash(p.object || "#bd7548");
+  const cream = wash("#fff1ce", .18);
+  const gold = wash(p.detail || "#efb353");
+  const jade = wash("#53968b"), clay = wash("#da6b50");
+  const night = parseInt(p.wall.slice(1, 3), 16) < 96;
+  c.save();
+  c.lineCap = c.lineJoin = "round";
+
+  if (decorations.includes("window")) {
+    box(72,72,166,116,14,cream,ink,2);
+    box(79,79,152,102,8,wash(night ? "#756b9a" : "#b3e1ef"),ink,2);
+    oval(200,103,13,13,cream);
+    if (key === "country") {
+      for (const [x,y] of [[103,118],[132,102],[181,124],[209,130]]) {
+        line([x-17,173,x,y,x+17,173],null,0,jade);
+        line([x,y+21,x,176],wood,3);
+      }
+    } else {
+      for (const [x,y] of [[83,147],[131,139],[179,154]]) {
+        box(x,y,46,177-y,2,wash("#b49886"));
+        line([x-1,y,x+23,y-21,x+47,y],null,0,clay);
+        for (const left of [x+9,x+27]) box(left,y+6,10,12,2,cream);
+      }
+    }
+    for (const [points,width] of [[[155,79,155,181],6],[[79,125,231,125],5]]) {
+      line(points,ink,width+3);
+      line(points,cream,width);
+    }
+    line([91,105,106,90],cream,4);
+    line([105,108,114,99],cream,2);
+  }
+
+  if (decorations.includes("painting") && !(isTutorialActive() && tutorialState.stage > 0)) {
+    box(782,82,146,86,10,wood,ink,2);
+    box(789,89,132,72,5,cream);
+    box(795,95,120,60,3,wash("#ea9b79"));
+    oval(881,119,17,17,gold);
+    line([795,145,830,125,867,146,897,134,915,143,915,155,795,155],null,0,jade);
+    // Портрет со спины. Кот смотрит на закат.
+    oval(839,144,14,11,ink);
+    line([827,132,828,114,836,121,842,121,851,114,851,132],null,0,ink);
+    oval(839,130,12,8,ink);
+    line([850,152,862,152,866,147],ink,4);
+  }
+  if (decorations.includes("lamp")) {
+    line([1085,IS_MOBILE ? 99 : 71,1085,109],ink,3);
+    oval(1085,146,12,14,cream);
+    line([1052,145,1066,107,1104,107,1118,145],ink,2,wash(p.detail || "#d49160"));
+    for (const x of [1070,1085,1100]) line([x,138,1085+(x-1085)*.64,114],cream,2);
+  }
+  if (decorations.includes("mirror")) {
+    oval(1010,145,58,73,cream,ink,2);
+    oval(1010,145,51,66,wash("#8bbcc9"),wash(p.trim),2);
+    line([977,145,1024,99],cream,7);
+    line([992,152,1027,117],cream,3);
+  }
+  if (decorations.includes("towel")) {
+    line([85,225,177,225],ink,4);
+    for (const x of [87,175]) oval(x,225,4,4,cream,ink,2);
+    box(98,222,66,21,4,wash("#e8888b"),ink,1.8);
+    for (const x of [109,115,151]) line([x,224,x,241],cream,3);
+  }
+  if (decorations.includes("shelves") || decorations.includes("rack")) {
+    const kitchen = decorations.includes("shelves");
+    const left = kitchen ? 72 : 332;
+    const w = kitchen ? 176 : 116;
+    if (!kitchen) {
+      for (const x of [left+5,left+w-5]) box(x,73,6,164,3,wood,ink,2);
+    }
+    for (const y of kitchen ? [91,141] : [72,152,230]) {
+      box(left,y,w,8,3,wood,ink,2);
+      line([left+6,y+2,left+w-6,y+2],cream,1.5);
+    }
+    function jar(x, y, h, color) {
+      box(x,y-h,25,h,6,color,ink,2);
+      box(x,y-h-2,25,6,2,gold,ink,1.6);
+      box(x+5,y-h+9,15,8,2,cream);
+    }
+    if (kitchen) {
+      jar(91,90,25,jade);
+      jar(123,90,23,clay);
+      oval(211,77,9,7,null,ink,3);
+      box(183,67,26,23,6,cream,ink,2);
+      line([188,74,204,74],jade,3);
+      for (let i=0; i<3; i++) box(103-i*2,134-i*7,48+i*4,6,3,cream,ink,1.6);
+      jar(184,140,31,jade);
+    } else {
+      jar(348,151,35,clay);
+      jar(379,151,31,jade);
+      jar(409,151,44,wood);
+      jar(357,229,40,jade);
+      jar(393,229,32,clay);
+    }
+  }
+  if (decorations.includes("calendar")) {
+    box(1030,108,78,87,6,cream,ink,2);
+    box(1030,108,78,17,4,clay);
+    for (const x of [1045,1093]) line([x,107,x,116],ink,3);
+    for (const x of [1042,1063,1084]) {
+      for (const y of [136,154,172]) box(x,y,12,9,2,wash(p.trim,.66));
+    }
+    line([1062,154,1076,164],clay,3);
+    line([1076,154,1062,164],clay,3);
+  }
+  if (decorations.includes("clock")) {
+    oval(940,90,26,26,wood,ink,2);
+    oval(940,90,22,22,cream);
+    for (const d of [-18,18]) {
+      oval(940+d,90,2,2,ink);
+      oval(940,90+d,2,2,ink);
+    }
+    line([940,78,940,90,950,97],ink,3);
+  }
+  if (decorations.includes("fireplace")) {
+    box(957,109,136,127,7,wash("#c47e5a"),ink,2);
+    box(975,131,100,95,22,wash("#603b40"),ink,2);
+    box(942,92,166,23,6,wood,ink,2);
+    line([951,97,1099,97],cream,3);
+    line([997,209,995,182,1010,191,1028,145,1036,177,1049,168,1054,207],null,0,clay);
+    oval(1026,197,14,20,gold);
+    for (const d of [-1,1]) line([993,213+d*5,1057,213-d*5],wood,9);
+  }
+  if (decorations.includes("sun")) {
+    if (night) {
+      oval(1080,77,32,32,cream);
+      oval(1094,67,29,29,p.wall);
+    } else {
+      oval(1080,81,32,32,wash("#ffcb50",.12),cream,3);
+      for (const d of [-1,1]) line([1080+d*24,57,1080+d*29,52],cream,3);
+    }
+  }
+  if (decorations.includes("clouds")) {
+    for (const [x,y] of [[145,91],[364,64],[959,96]]) {
+      const cloud = wash("#fff9e9",night ? .72 : .17);
+      box(x-48,y-5,96,23,12,wash(p.accent,.49));
+      for (const [dx,r] of [[-25,17],[0,26],[25,19]]) oval(x+dx,y-3,r,r*.79,cloud);
+      box(x-39,y-4,78,16,8,cloud);
+    }
+  }
+  if (decorations.includes("cobweb")) {
+    const thread = "#88786c";
+    c.globalAlpha = .54;
+    for (let i=0; i<=4; i++) {
+      const a = i * Math.PI / 8;
+      line([60,20,60+Math.cos(a)*57,20+Math.sin(a)*57],thread,1.5);
+    }
+    for (const r of [14,31,49]) {
+      c.beginPath(); c.arc(60,20,r,0,Math.PI/2); c.stroke();
+    }
+  }
+  if (decorations.includes("wallpipe")) {
+    c.globalAlpha = 1;
+    box(0,104,WORLD.width,12,0,"#3e4242");
+    line([0,107,WORLD.width,107],"#565552",2);
+    for (let x=80; x<WORLD.width-80; x+=220) {
+      box(x-8,100,16,20,3,"#795947","#34292a",2);
+      line([x-3,104,x-3,115],"#a17959",2);
+    }
+  }
+  c.restore();
+}
+
 function _drawBgTo(bctx) {
   const p = currentLocation.palette;
   // OPT 13: используем WORLD.width/height вместо canvas.width/height
@@ -1013,87 +1174,12 @@ function _drawBgTo(bctx) {
   // Паттерн пола — рисуется поверх базового цвета пола, до декораций стен
   _drawFloorPattern(bctx, currentLocation.key, levelSeed);
 
-  const dec = currentLocation.decorations;
-  if (dec.includes("window"))   { _rrectTo(bctx,70,70,170,120,18,"#dff4ff"); _strokeRrectTo(bctx,70,70,170,120,18,p.trim,6); _softLineTo(bctx,155,74,155,186,p.trim,4); _softLineTo(bctx,74,130,236,130,p.trim,4); _softLineTo(bctx,92,92,128,92,"rgba(255,255,255,0.55)",5); }
-  if (dec.includes("painting")) { const px=WORLD.width-420; _rrectTo(bctx,px,80,150,90,14,p.accent); _strokeRrectTo(bctx,px,80,150,90,14,p.trim,5); bctx.fillStyle="rgba(120,80,40,0.25)"; bctx.beginPath(); bctx.arc(px+75,125,24,0,Math.PI*2); bctx.fill(); _softLineTo(bctx,px+20,150,px+130,150,"rgba(255,255,255,0.18)",3); }
-  if (dec.includes("lamp"))     { _rrectTo(bctx,WORLD.width-120,70,8,120,4,p.trim); _rrectTo(bctx,WORLD.width-150,90,70,40,20,p.accent); _softLineTo(bctx,WORLD.width-136,102,WORLD.width-104,102,"rgba(255,255,255,0.28)",4); }
-  if (dec.includes("mirror"))   { _rrectTo(bctx,WORLD.width-250,70,120,150,20,"#f7fbff"); _strokeRrectTo(bctx,WORLD.width-250,70,120,150,20,p.trim,6); _softLineTo(bctx,WORLD.width-228,94,WORLD.width-186,94,"rgba(255,255,255,0.85)",5); _softLineTo(bctx,WORLD.width-146,102,WORLD.width-146,188,"rgba(160,190,205,0.45)",4); }
-  if (dec.includes("tiles"))    { bctx.strokeStyle="rgba(255,255,255,0.35)"; bctx.lineWidth=1; for (let tx=0; tx<WORLD.width; tx+=60) { bctx.beginPath(); bctx.moveTo(tx,0); bctx.lineTo(tx,WORLD.height-WORLD.floorHeight); bctx.stroke(); } for (let ty=0; ty<WORLD.height-WORLD.floorHeight; ty+=60) { bctx.beginPath(); bctx.moveTo(0,ty); bctx.lineTo(WORLD.width,ty); bctx.stroke(); } }
-  if (dec.includes("towel"))    { _rrectTo(bctx,90,220,90,24,10,"#f7c6d0"); _rrectTo(bctx,82,220,8,24,3,p.trim); _softLineTo(bctx,106,228,154,228,"rgba(255,255,255,0.28)",3); }
-  if (dec.includes("shelves"))  { _rrectTo(bctx,70,90,180,10,5,p.trim); _rrectTo(bctx,70,140,180,10,5,p.trim); _rrectTo(bctx,90,60,24,30,5,p.accent); _rrectTo(bctx,140,110,24,30,5,p.accent); _rrectTo(bctx,190,60,24,30,5,p.accent); _softLineTo(bctx,96,66,108,66,"rgba(255,255,255,0.22)",2); }
-  if (dec.includes("calendar")) {
-    const { box, line } = _obstacleBrush(bctx);
-    box(1028,106,82,91,5,"#faefd6","#cdb992",3);
-    box(1028,106,82,16,5,"#c08c69");
-    for (const x of [1042,1062,1082]) for (const y of [136,154,172]) box(x,y,12,9,2,"#e3cfac");
-    line([1060,156,1074,163],"#bd7f65",3);
-  }
-  if (dec.includes("clock")) {
-    bctx.fillStyle=p.accent;
-    bctx.beginPath();
-    bctx.arc(WORLD.width-260,90,28,0,Math.PI*2);
-    bctx.fill();
-    bctx.strokeStyle=p.trim;
-    bctx.lineWidth=4;
-    bctx.stroke();
-    _softLineTo(bctx,940,90,940,74,p.trim,3);
-    _softLineTo(bctx,940,90,951,97,p.trim,3);
-  }
-  if (dec.includes("clouds"))   { bctx.fillStyle="rgba(255,255,255,0.8)"; [[120,90],[340,70],[980,110]].forEach(c => { bctx.beginPath(); bctx.arc(c[0],c[1],24,0,Math.PI*2); bctx.arc(c[0]+24,c[1]-10,20,0,Math.PI*2); bctx.arc(c[0]+48,c[1],24,0,Math.PI*2); bctx.fill(); }); }
-  if (dec.includes("fence"))    { bctx.fillStyle="#d8c39a"; for (let fx=0; fx<WORLD.width; fx+=34) { _rrectTo(bctx,fx,WORLD.height-WORLD.floorHeight-70,18,70,4,"#d8c39a"); } _rrectTo(bctx,0,WORLD.height-WORLD.floorHeight-48,WORLD.width,10,4,"#d8c39a"); }
-  if (dec.includes("sun"))      { bctx.fillStyle="#ffd54f"; bctx.beginPath(); bctx.arc(WORLD.width-120,90,34,0,Math.PI*2); bctx.fill(); }
-  if (dec.includes("fireplace")){ _rrectTo(bctx,WORLD.width-260,90,170,150,16,"#c79a6d"); _rrectTo(bctx,WORLD.width-220,130,90,80,12,"#5a3420"); _softLineTo(bctx,WORLD.width-238,108,WORLD.width-130,108,"rgba(255,255,255,0.16)",3); bctx.fillStyle="#ffb347"; bctx.beginPath(); bctx.arc(WORLD.width-175,185,18,0,Math.PI*2); bctx.fill(); }
-  if (dec.includes("rack")) {
-    _rrectTo(bctx,330,70,10,170,4,p.trim);
-    _rrectTo(bctx,330,70,120,10,4,p.trim);
-    _rrectTo(bctx,330,150,120,10,4,p.trim);
-    _rrectTo(bctx,440,70,10,170,4,p.trim);
-    _rrectTo(bctx,330,230,120,10,4,p.trim);
-    for (const x of [352,382,407]) {
-      _rrectTo(bctx,x,118,22,32,5,"#bc9270");
-      _rrectTo(bctx,x,115,22,6,2,"#8d7758");
-    }
-  }
+  _drawWallObjects(bctx);
   _drawCountrySurrealBackground(bctx);
   if (currentLocation.key !== "basement") _drawGroundTo(bctx);
-  // ===== ПОДВАЛ =====
-  if (dec.includes("cobweb")) {
-    // Паутина в верхнем левом углу
-    bctx.save();
-    bctx.strokeStyle = "rgba(200,200,200,0.45)"; bctx.lineWidth = 0.8;
-    const cx = 60, cy = 20, cr = 55;
-    // Радиальные нити
-    for (let a = 0; a < Math.PI / 2; a += Math.PI / 8) {
-      bctx.beginPath(); bctx.moveTo(cx, cy); bctx.lineTo(cx + Math.cos(a) * cr, cy + Math.sin(a) * cr); bctx.stroke();
-    }
-    // Концентрические дуги
-    for (let r = 12; r <= cr; r += 14) {
-      bctx.beginPath(); bctx.arc(cx, cy, r, 0, Math.PI / 2); bctx.stroke();
-    }
-    bctx.restore();
-  }
-  if (dec.includes("wallpipe")) {
-    // Горизонтальная труба вдоль стены
-    bctx.save();
-    const py = 110;
-    bctx.fillStyle = "#4a4a4a"; bctx.fillRect(0, py - 7, WORLD.width, 14);
-    bctx.fillStyle = "#606060"; bctx.fillRect(0, py - 5, WORLD.width, 4); // блик
-    // Фланцы
-    for (let fx = 80; fx < WORLD.width - 80; fx += 220) {
-      bctx.fillStyle = "#3a3a3a"; bctx.fillRect(fx - 8, py - 12, 16, 24);
-      bctx.fillStyle = "#555"; bctx.fillRect(fx - 6, py - 10, 12, 20);
-    }
-    bctx.restore();
-  }
-  // Лампочка (bulb) намеренно НЕ рисуется здесь — она рисуется в _drawBasementBulb()
-  // ПОСЛЕ стен, чтобы конус света был поверх кирпичей, а не под ними.
 }
 
-// ===== ЛАМПОЧКА ПОДВАЛА — рисуется поверх всех стен =====
-// Вызывается из rebuildBgLayer() после отрисовки статичных препятствий.
-// Это гарантирует:
-//   1. Конус света поверх кирпичных стен (не закрывается ими)
-//   2. Зона вокруг лампочки визуально чистая — патрон и колба перекрывают кирпичи
+// Тёплый свет ложится поверх кладки, контуры стен остаются видны.
 function _drawBasementBulb(bctx) {
   bctx.save();
   const bx = WORLD.width / 2, by = 18;
@@ -1107,21 +1193,11 @@ function _drawBasementBulb(bctx) {
   bctx.lineTo(bx + 12, by + 22);
   bctx.closePath(); bctx.fill();
 
-  // Зачищаем кирпичи вокруг патрона и колбы — небольшой прямоугольник у потолка
-  // Используем цвет стены подвала, чтобы "стереть" кирпичный паттерн
-  bctx.fillStyle = "#1e1c1a"; // palette.wall подвала
-  bctx.fillRect(bx - 20, 0, 40, by + 36);
-
-  // Провод
-  bctx.strokeStyle = "#3a3a3a"; bctx.lineWidth = 2;
-  bctx.beginPath(); bctx.moveTo(bx, 0); bctx.lineTo(bx, by); bctx.stroke();
-
-  // Патрон
-  _rrectTo(bctx, bx - 6, by, 12, 10, 3, "#4a4a4a");
-
-  // Колба
-  bctx.fillStyle = "#c8a840";
-  bctx.beginPath(); bctx.arc(bx, by + 22, 12, 0, Math.PI * 2); bctx.fill();
-
+  const { box, oval, line } = _obstacleBrush(bctx);
+  line([bx,0,bx,by],"#776254",3);
+  oval(bx,by+21,13,14,"#d4a450","#835935",2);
+  line([bx-5,by+18,bx,by+26,bx+5,by+18],"#fff1c1",2);
+  box(bx-8,by-2,16,13,4,"#85654b","#392e2a",2);
+  line([bx-6,by+3,bx+6,by+3],"#bd9771",2);
   bctx.restore();
 }

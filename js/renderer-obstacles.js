@@ -378,7 +378,7 @@ function _drawMasonryTo(c, parts) {
 }
 
 // Фазовая мебель всегда статична. У движущихся предметов меняются только x и y.
-const _movingSprites = new WeakMap();
+let _movingSprites = new WeakMap();
 
 function _prepareObstaclesTo(bctx) {
   if (currentLocation.key === "basement") {
@@ -394,9 +394,11 @@ function _prepareObstaclesTo(bctx) {
       _drawObstacleTo(bctx, ob, ob === clue, alternate);
     } else if (!_movingSprites.has(ob)) {
       const sprite = document.createElement("canvas");
-      sprite.width = ob.width;
-      sprite.height = ob.height;
-      _drawObstacleTo(sprite.getContext("2d"), { ...ob, x: 0, y: 0 }, ob === clue, alternate);
+      sprite.width = Math.ceil(ob.width * canvas.width / WORLD.width);
+      sprite.height = Math.ceil(ob.height * canvas.height / WORLD.height);
+      const spriteCtx = sprite.getContext("2d");
+      spriteCtx.scale(sprite.width / ob.width, sprite.height / ob.height);
+      _drawObstacleTo(spriteCtx, { ...ob, x: 0, y: 0 }, ob === clue, alternate);
       _movingSprites.set(ob, sprite);
     }
   }
@@ -404,6 +406,6 @@ function _prepareObstaclesTo(bctx) {
 
 function drawObstacle(ob) {
   const sprite = _movingSprites.get(ob);
-  if (sprite) ctx.drawImage(sprite, ob.x, ob.y);
+  if (sprite) ctx.drawImage(sprite, ob.x, ob.y, ob.width, ob.height);
   else _drawObstacleTo(ctx, ob);
 }

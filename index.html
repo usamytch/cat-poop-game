@@ -6,48 +6,47 @@
   <meta name="screen-orientation" content="landscape">
   <title>Cat Poop Game</title>
   <link rel="icon" href="favicon-32.png" type="image/x-icon">
-  <link rel="stylesheet" href="style.css?v=2">
+  <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
   <!-- Оверлей «поверни телефон» для портретного режима -->
   <div id="rotate-overlay">
     <div class="rotate-icon">📱</div>
     <p>Поверни телефон горизонтально</p>
-    <p style="font-size:14px;opacity:0.6;">Игра работает только в альбомном режиме</p>
   </div>
   <canvas id="gameCanvas"></canvas>
   <!-- Модули загружаются в порядке зависимостей -->
-  <script src="js/config.js?v=21"></script>
-  <script src="js/utils.js?v=11"></script>
+  <script src="js/config.js?v=22"></script>
+  <script src="js/utils.js?v=12"></script>
   <script src="js/performance.js?v=4"></script>
-  <script src="js/melody-data.js?v=7"></script>
+  <script src="js/melody-data.js?v=8"></script>
   <script src="js/audio.js?v=9"></script>
   <script src="js/feedback.js?v=2"></script>
-  <script src="js/particles.js?v=5"></script>
-  <script src="js/bonuses.js?v=3"></script>
+  <script src="js/particles.js?v=6"></script>
+  <script src="js/bonuses.js?v=5"></script>
   <script src="js/pathfinding.js?v=2"></script>
-  <script src="js/level.js?v=24"></script>
-  <script src="js/location-rules.js?v=6"></script>
-  <script src="js/tutorial.js?v=6"></script>
-  <script src="js/player.js?v=13"></script>
+  <script src="js/level.js?v=25"></script>
+  <script src="js/location-rules.js?v=7"></script>
+  <script src="js/tutorial.js?v=7"></script>
+  <script src="js/player.js?v=14"></script>
   <script src="js/owner.js?v=17"></script>
-  <script src="js/projectiles.js?v=10"></script>
-  <script src="js/run.js?v=10"></script>
-  <script src="js/renderer-obstacles.js?v=2"></script>
-  <script src="js/renderer-bg.js?v=16"></script>
-  <script src="js/renderer-hud.js?v=29"></script>
-  <script src="js/renderer.js?v=13"></script>
-  <script src="js/touch.js?v=11"></script>
+  <script src="js/projectiles.js?v=11"></script>
+  <script src="js/run.js?v=11"></script>
+  <script src="js/renderer-obstacles.js?v=3"></script>
+  <script src="js/renderer-bg.js?v=19"></script>
+  <script src="js/renderer-hud.js?v=31"></script>
+  <script src="js/renderer.js?v=14"></script>
+  <script src="js/touch.js?v=12"></script>
   <script>
     // Finder opens the page with file://, where browsers block native module
     // imports. Keep that zero-setup path on a generated classic fallback while
     // HTTP uses the canonical ESM bootstrap.
     const bootstrap = document.createElement("script");
     if (location.protocol === "file:") {
-      bootstrap.src = "js/game-bootstrap-file.js?v=7";
+      bootstrap.src = "js/game-bootstrap-file.js?v=8";
     } else {
       bootstrap.type = "module";
-      bootstrap.src = "js/game-bootstrap.js?v=11";
+      bootstrap.src = "js/game-bootstrap.js?v=12";
     }
     document.body.appendChild(bootstrap);
   </script>

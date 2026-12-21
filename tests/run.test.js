@@ -78,6 +78,22 @@ describe('act intermission', () => {
     expect(pawTrails).toHaveLength(0);
   });
 
+  it('uses the last habit at 150 and continues at 156 with one cycle of reports', () => {
+    runMode = 'endless';
+    for (let act = 1; act <= 31; act++) {
+      level = act * ACT.length;
+      completeScoredLevel();
+      expect(currentActReport.actNumber).toBe(act);
+      if (act === 30) expect(currentHabitChoices).toHaveLength(1);
+      if (act === 31) expect(currentHabitChoices).toHaveLength(0);
+      expect(chooseActHabit(0)).toBe(true);
+      expect(level).toBe(act * ACT.length + 1);
+    }
+    expect(selectedHabitKeys).toHaveLength(30);
+    expect(RUN_HABITS.every(habit => getHabitLevel(habit.key) === 5)).toBe(true);
+    expect(runActReports.map(r => r.actNumber)).toEqual([27, 28, 29, 30, 31]);
+  });
+
   it('offers the same habits for the same run seed and act', () => {
     level = 5;
     completeScoredLevel();

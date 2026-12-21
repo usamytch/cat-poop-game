@@ -30,7 +30,7 @@
     .group,nav { gap:12px }
     label { cursor:pointer; font-size:15px; font-weight:600 }
     input { width:16px; height:16px; accent-color:var(--red); vertical-align:-3px; margin-right:6px }
-    #gameCanvas { width:100%; display:block; border-radius:14px; outline:1px solid #36273629; box-shadow:0 5px 0 #38282622 }
+    #gameCanvas { width:100%; aspect-ratio:12/7; display:block; border-radius:14px; outline:1px solid #36273629; box-shadow:0 5px 0 #38282622 }
     .caption { margin-top:20px; font:600 13px/1.55 ui-monospace,monospace }
     p { max-width:75ch; margin:16px 0; font-size:17px }
     .plates { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px; margin:22px 0 32px }
@@ -102,19 +102,19 @@
     </ul>
   </details>
 </main>
-<script src="js/config.js?v=21"></script>
-<script src="js/utils.js?v=11"></script>
+<script src="js/config.js?v=22"></script>
+<script src="js/utils.js?v=12"></script>
 <script src="js/feedback.js?v=2"></script>
-<script src="js/particles.js?v=5"></script>
-<script src="js/bonuses.js?v=3"></script>
+<script src="js/particles.js?v=6"></script>
+<script src="js/bonuses.js?v=5"></script>
 <script src="js/pathfinding.js?v=2"></script>
-<script src="js/level.js?v=24"></script>
-<script src="js/location-rules.js?v=6"></script>
-<script src="js/player.js?v=13"></script>
+<script src="js/level.js?v=25"></script>
+<script src="js/location-rules.js?v=7"></script>
+<script src="js/player.js?v=14"></script>
 <script src="js/owner.js?v=17"></script>
-<script src="js/renderer-obstacles.js?v=2"></script>
-<script src="js/renderer-bg.js?v=16"></script>
-<script src="js/renderer-hud.js?v=29"></script>
+<script src="js/renderer-obstacles.js?v=3"></script>
+<script src="js/renderer-bg.js?v=19"></script>
+<script src="js/renderer-hud.js?v=31"></script>
 <script>
 // A frozen frame. Keep the game loop, audio, input, and persistence off this page.
 const difficulty = "normal", lives = 3, runMode = "endless", _now = Math.PI / 0.03;
@@ -178,7 +178,7 @@ function frame(study, mapIndex, phase, stress) {
 }
 
 function drawStudy(path, bounds) {
-  ctx.drawImage(_bgCanvas, 0, 0);
+  ctx.drawImage(_bgCanvas, 0, 0, WORLD.width, WORLD.height);
   for (const ob of obstacles) if (ob.moving) drawObstacle(ob);
   drawLocationRuleDynamic();
   if (path && currentLevelQualityReport.path) {
@@ -277,7 +277,10 @@ function refresh() {
     item.style.filter = byId("mono").checked ? "grayscale(1)" : "";
   }
 }
-window.addEventListener("load",refresh);
+window.addEventListener("load", () => {
+  watchCanvasSize(refresh);
+  if (!_bgCanvas) refresh();
+});
 </script>
 </body>
 </html>

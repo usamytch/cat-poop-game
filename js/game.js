@@ -53,6 +53,7 @@ function clearInputState() {
 }
 
 function debugJumpToLevel(targetLevel, forcedLocationKey) {
+  _resetTransientRunEffects();
   level = targetLevel;
   cheatLocationKey = forcedLocationKey || "";
   player.urge = 0;
@@ -171,14 +172,6 @@ function _startMenuTargetId(target) {
   return target.type;
 }
 
-function _canvasPointFromMouse(event) {
-  const rect = canvas.getBoundingClientRect();
-  return {
-    x: (event.clientX - rect.left) * canvas.width / rect.width,
-    y: (event.clientY - rect.top) * canvas.height / rect.height,
-  };
-}
-
 function _targetAt(targets, x, y) {
   return targets.find(target =>
     x >= target.x && x <= target.x + target.w &&
@@ -267,7 +260,7 @@ function _updateScreenUiHover(x, y) {
 
 // Mouse events остаются включёнными и на гибридных touch-ноутбуках.
 canvas.addEventListener("mousemove", event => {
-  const point = _canvasPointFromMouse(event);
+  const point = canvasPoint(event);
   _updateScreenUiHover(point.x, point.y);
 });
 canvas.addEventListener("mouseleave", () => {
@@ -275,7 +268,7 @@ canvas.addEventListener("mouseleave", () => {
   if (canvas.style) canvas.style.cursor = "default";
 });
 canvas.addEventListener("click", event => {
-  const point = _canvasPointFromMouse(event);
+  const point = canvasPoint(event);
   activateScreenUiTarget(getScreenUiTargetAt(point.x, point.y));
   _updateScreenUiHover(point.x, point.y);
 });
@@ -344,7 +337,42 @@ function applyReplayScenarioInputs() {
   if (activeReplayScenario.index >= actions.length) activeReplayScenario = null;
 }
 
+function movementKey(e) {
+  if (/^Key[WASD]$/.test(e.code)) return e.code[3].toLowerCase();
+  if (/^[wasd]$/i.test(e.key)) return e.key.toLowerCase();
+  return /^Arrow(Left|Right|Up|Down)$/.test(e.key) ? e.key : null;
+}
+
+function handleQaJump(code) {
+  if (gameState !== GameState.START && (gameState !== GameState.PLAYING || isTutorialActive())) return false;
+  if (code !== "KeyB" && code !== "KeyD" && code !== "KeyC") return false;
+  cheatBasement = code === "KeyB";
+  cheatDfs = code === "KeyD";
+  const target = cheatBasement ? BASEMENT.corridorMinLevel : cheatDfs ? BASEMENT.dfsMinLevel : 25;
+  const theme = code === "KeyC" ? "country" : "";
+  if (gameState === GameState.START) {
+    gameMode = "normal";
+    cheatLocationKey = theme;
+    startGame(null, null, target);
+  } else {
+    debugJumpToLevel(theme ? target : Math.max(level, target), theme);
+  }
+  sessionTelemetry.modified = true;
+  return true;
+}
+
 window.addEventListener("keydown", e => {
+  const qa = isQaMode();
+  if (qa && e.code === "KeyJ" && e.ctrlKey && e.altKey && e.shiftKey) {
+    e.preventDefault();
+    if (!e.repeat) downloadSessionTelemetry();
+    return;
+  }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const shoot = e.key === " " || e.key === "x" || e.key === "X";
+  if (e.repeat && !(gameState === GameState.PLAYING && shoot)) return;
+  const command = qa && e.shiftKey ? e.code : "";
+  if (command && handleQaJump(command)) return;
   if ((e.key === "q" || e.key === "Q") && gameState === GameState.PAUSED && isTutorialActive()) {
     e.preventDefault();
     exitTutorialToMenu();
@@ -356,9 +384,8 @@ window.addEventListener("keydown", e => {
     else pauseGame("manual");
     return;
   }
-  setGameplayInputKey(e.key, true);
   // F — пять секунд измерять frame pacing и CPU update+draw (debug only).
-  if (e.key === "f" || e.key === "F") {
+  if (qa && (e.key === "f" || e.key === "F")) {
     const locationKey = typeof currentLocation !== "undefined" ? currentLocation.key : "none";
     const panic = player.urge / player.maxUrge > 0.75 ? "panic" : "calm";
     perfMonitor.start(`${gameState}:${difficulty}:L${level}:${locationKey}:${panic}`);
@@ -367,12 +394,6 @@ window.addEventListener("keydown", e => {
   // M — мьют работает в любом состоянии игры
   if (e.key === "m" || e.key === "M") {
     toggleMute();
-    return;
-  }
-  // Скрытый локальный экспорт для диагностики playtest. В пользовательском UI его нет.
-  if (e.code === "KeyJ" && e.ctrlKey && e.altKey && e.shiftKey) {
-    e.preventDefault();
-    downloadSessionTelemetry();
     return;
   }
   if (gameState === GameState.START) {
@@ -387,53 +408,35 @@ window.addEventListener("keydown", e => {
       e.preventDefault();
       _startSelectedMode();
     }
-    // QA: Shift+C — сразу открыть финальный CATSTOCK set-piece.
-    if (e.key === "C") {
-      gameMode = "normal";
-      difficulty = "normal";
-      startGame();
-      debugJumpToLevel(25, "country");
-    }
-    // Чит-код: Shift+B (латинская) — форсировать подвал (corridor)
-    if (e.key === "B") {
-      cheatBasement = true;
-      gameMode = "normal";
-      difficulty = "normal";
-      level = 9;
-      startGame();
-    }
-    // Чит-код: Shift+D (латинская) — форсировать подвал (DFS-лабиринт)
-    if (e.key === "D") {
-      cheatDfs = true;
-      gameMode = "normal";
-      difficulty = "normal";
-      level = 20;
-      startGame();
-    }
   } else if (gameState === GameState.PLAYING) {
-    if (e.key === " " || e.key === "x" || e.key === "X") shootPoop();
+    if (shoot) shootPoop();
+    if (command === "KeyU" || command === "KeyO" || command === "KeyH" ||
+        (command === "KeyT" && isTutorialActive()) ||
+        ((command === "KeyA" || command === "KeyL") && !isTutorialActive())) {
+      sessionTelemetry.modified = true;
+    }
     // Debug/QA: Shift+T — перейти к следующему экрану активного обучения.
-    if (e.key === "T" && isTutorialActive()) { completeTutorialStage(); return; }
+    if (command === "KeyT" && isTutorialActive()) { completeTutorialStage(); return; }
     // Debug: Shift+G — переключить steering overlay
-    if (e.key === "G") { _debugSteering = !_debugSteering; }
+    if (command === "KeyG") { _debugSteering = !_debugSteering; }
     // QA: Shift+U — пройти три sensory-ступени без ожидания полного таймера.
-    if (e.key === "U") {
+    if (command === "KeyU") {
       const ratio=player.urge/player.maxUrge;
       player.urge=player.maxUrge*(ratio<0.80 ? 0.80 : ratio<0.90 ? 0.90 : 0.96);
     }
     // QA: Shift+O — поставить кота на лоток для проверки позы/прогресса/звука.
-    if (e.key === "O") {
+    if (command === "KeyO") {
       player.x=litterBox.x+litterBox.width/2-player.size/2;
       player.y=litterBox.y+litterBox.height/2-player.size/2;
       poopProgress=0; isPooping=false; litterCueStep=-1;
     }
     // QA: Shift+H — подтверждённое попадание без ожидания перезарядки.
-    if (e.key === "H" && owner.active) {
+    if (command === "KeyH" && owner.active) {
       poops.push({x:owner.x+owner.width/2,y:owner.y+owner.height/2,dx:0,dy:0,r:POOP_RADIUS,alive:true,trail:[]});
       updatePoops();
     }
     // QA: Shift+L — следующий авторский set-piece (5/5 каждой локации).
-    if (e.key === "L") {
+    if (command === "KeyL" && !isTutorialActive()) {
       const peaks = [5, 10, 15, 20, 25];
       let next = peaks.find(value => value > level);
       if (!next) next = peaks[0];
@@ -441,31 +444,14 @@ window.addEventListener("keydown", e => {
       return;
     }
     // QA: Shift+A — завершить текущий акт и открыть реальный межактовый экран.
-    if (e.key === "A" && !isTutorialActive()) {
+    if (command === "KeyA" && !isTutorialActive()) {
       const peakLevel = Math.ceil(level / ACT.length) * ACT.length;
       if (level !== peakLevel) debugJumpToLevel(peakLevel, getLevelProgression(peakLevel).locationTheme.key);
       completeScoredLevel();
       return;
     }
-    if (e.key === "C") { debugJumpToLevel(25, "country"); return; }
-    // Чит-код: Shift+B — телепорт в подвал (corridor) без сброса счёта/жизней
-    if (e.key === "B") {
-      cheatBasement = true;
-      level = Math.max(level, 9);
-      generateLevel();
-      syncLocationMelody();
-      owner.activate();
-      levelMessageTimer = 180;
-    }
-    // Чит-код: Shift+D — телепорт в подвал (DFS) без сброса счёта/жизней
-    if (e.key === "D") {
-      cheatDfs = true;
-      level = Math.max(level, 20);
-      generateLevel();
-      syncLocationMelody();
-      owner.activate();
-      levelMessageTimer = 180;
-    }
+    const key = movementKey(e);
+    if (key) setGameplayInputKey(key, true);
   } else if (gameState === GameState.LIFE_LOST) {
     // Enter/пробел — пропустить ожидание и сразу возобновить
     if (e.key === "Enter" || e.key === " ") respawnPlayer();
@@ -503,7 +489,10 @@ window.addEventListener("keydown", e => {
     }
   }
 });
-window.addEventListener("keyup", e => { setGameplayInputKey(e.key, false); });
+window.addEventListener("keyup", e => {
+  const key = movementKey(e);
+  if (key && keys[key]) setGameplayInputKey(key, false);
+});
 window.addEventListener("blur", () => { pauseGame("blur"); });
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) pauseGame("hidden");
@@ -521,13 +510,16 @@ function resetPlayerForLife() {
   resetFeedbackState();
 }
 
-function startGame(seedOverride = null, replayScenario = null) {
+function startGame(seedOverride = null, replayScenario = null, initialLevel = 1) {
   sessionTelemetry.reset();
   clearInputState();
+  if (isQaMode() && seedOverride === null && /^[0-9]{1,10}$/.test(gameOptions.get("seed"))) {
+    seedOverride = Number(gameOptions.get("seed"));
+  }
   globalSeed = Number.isInteger(seedOverride)
     ? seedOverride & 0x7FFFFFFF
     : Date.now() & 0x7FFFFFFF;
-  score = 0; level = 1; lives = 3;
+  score = 0; level = initialLevel; lives = 3;
   lifeLostReason = ""; lifeLostTimer = 0;
   difficulty = gameMode === "chaos" ? "chaos" : "normal";
   resetRunProgress();
@@ -546,6 +538,7 @@ function startGame(seedOverride = null, replayScenario = null) {
     runMode,
     replay: !!replayScenario,
   });
+  if (isQaMode() && gameOptions.get("bath") === "classic") sessionTelemetry.modified = true;
   setGameState(GameState.PLAYING, { reason: "startGame" });
   if (gameMode === "tutorial") {
     startTutorial();
@@ -564,12 +557,13 @@ function startGame(seedOverride = null, replayScenario = null) {
 function loseLife(reason) {
   if (tutorialHandleFailure()) return;
 
+  if (chaosSurge) endChaosSurge(reason);
   lifeLostReason = reason;
   if (reason === "accident") {
-    stats.totalAccidents++;
+    if (canSaveProgress()) stats.totalAccidents++;
     spawnPuddle(player.x + player.size / 2, player.y + player.size / 2);
   } else {
-    stats.totalCaught++;
+    if (canSaveProgress()) stats.totalCaught++;
   }
   stats.update(score, level);
   stopMelody();

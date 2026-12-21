@@ -109,6 +109,11 @@ function getRunRecord(format = runMode, diff = difficulty) {
   return runProfile.records[safeFormat][safeDiff];
 }
 
+// Диагностический сеанс остаётся незачётным и после последнего действия JSON.
+function canSaveProgress() {
+  return !isQaMode() && !sessionTelemetry.session?.replay;
+}
+
 const stats = {
   get highScore() { return getRunRecord().highScore; },
   set highScore(value) { getRunRecord().highScore = Math.max(0, Math.floor(_numberOr(value, 0))); },
@@ -122,10 +127,12 @@ const stats = {
   set totalPoops(value) { runProfile.totals.poops = Math.max(0, Math.floor(_numberOr(value, 0))); },
 
   save() {
+    if (!canSaveProgress()) return;
     profileSave.write(JSON.stringify(runProfile));
   },
 
   update(s, l) {
+    if (!canSaveProgress()) return;
     if (typeof shouldRecordRunStats === "function" && !shouldRecordRunStats()) return;
     const record = getRunRecord();
     if (s > record.highScore) record.highScore = s;
@@ -134,6 +141,7 @@ const stats = {
   },
 
   discoverLocation(key) {
+    if (!canSaveProgress()) return;
     if (!key || runProfile.unlocks.locations.includes(key)) return;
     runProfile.unlocks.locations.push(key);
     this.save();
@@ -141,6 +149,7 @@ const stats = {
 };
 
 function unlockAchievement(key) {
+  if (!canSaveProgress()) return false;
   if (!ACHIEVEMENTS.some(item => item.key === key)) return false;
   if (runProfile.unlocks.achievements.includes(key)) return false;
   runProfile.unlocks.achievements.push(key);
@@ -344,6 +353,7 @@ function _habitChoicesForAct(actNumber) {
 function _finalizeCurrentAct(actNumber) {
   const report = _buildActReport(actNumber);
   runActReports.push(report);
+  if (runActReports.length > Math.ceil(RUN.campaignLevels / ACT.length)) runActReports.shift();
   currentActReport = report;
   if (actNumber === 1) unlockAchievement("first_act");
   if (report.shots >= 4 && report.accuracy >= 75) unlockAchievement("sharpshooter");
@@ -351,6 +361,7 @@ function _finalizeCurrentAct(actNumber) {
 }
 
 function _resetTransientRunEffects() {
+  if (chaosSurge) endChaosSurge("reset");
   poops.length = 0;
   speedBoostTimer = 0;
   yarnFreezeTimer = 0;
@@ -358,6 +369,7 @@ function _resetTransientRunEffects() {
   comboCount = 0;
   comboTimer = 0;
   shootCooldown = 0;
+  hitReliefSpent = 0;
 }
 
 function _startPendingLevel() {
@@ -391,6 +403,7 @@ function chooseActHabit(index) {
 }
 
 function _unlockFirstCycleRewards() {
+  if (!canSaveProgress()) return;
   runProfile.unlocks.endless = true;
   _unlockCosmetic("pawStyles", "spark");
   _unlockCosmetic("hudFrames", "gold");
@@ -409,6 +422,7 @@ function _unlockFirstCycleRewards() {
 }
 
 function _completeCampaign() {
+  if (!canSaveProgress()) return;
   const record = getRunRecord("campaign", difficulty);
   record.wins++;
   record.highScore = Math.max(record.highScore, score);
@@ -447,6 +461,7 @@ function completeScoredLevel() {
 
   player.urge = clamp(player.urge - 30, 0, player.maxUrge);
   updateUrgencyFeedback(player.urge / player.maxUrge);
+  if (chaosSurge) endChaosSurge("finish");
   _resetTransientRunEffects();
 
   const actEnded = completedLevel % ACT.length === 0;

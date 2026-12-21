@@ -106,7 +106,9 @@ const player = {
 
     // Срочность растёт по актовому effectiveLevel и ограничена мягким капом.
     const urgeRate = diff.urgeRate * getUrgeScale(level) * getRunUrgeRateScale();
-    this.urge = clamp(this.urge + urgeRate/60, 0, this.maxUrge);
+    const surge = chaosSurge ? updateChaosSurge() : 1;
+    this.urge = clamp(this.urge + urgeRate/60 * surge, 0, this.maxUrge);
+    hitReliefSpent = Math.max(0, hitReliefSpent - 0.60 * urgeRate/60);
 
     // Паника
     const urgeRatio = this.urge / this.maxUrge;
