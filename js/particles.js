@@ -145,16 +145,25 @@ function updateComboPopups() {
 }
 
 function drawComboPopups() {
+  if (!comboPopups.length) return;
+  const label = playerLabelBounds();
   for (const p of comboPopups) {
     const alpha = Math.min(1, p.timer/30);
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.font = "bold 22px Arial";
+    setLabelFont("bold 22px");
     ctx.textAlign = "center";
     ctx.fillStyle = p.color || "#fff";
     ctx.shadowColor = "rgba(0,0,0,0.7)";
     ctx.shadowBlur = 8;
-    ctx.fillText(p.text, p.x, p.y);
+    const width = ctx.measureText(p.text).width;
+    // Оставляем место для значка реакции над персонажем.
+    const y = Math.max(p.y-36, 40);
+    let x = clamp(p.x-width/2, 12, WORLD.width-width-12);
+    if (label && rectsOverlap(label, { x, y:y-22, width, height:28 }, 16)) {
+      x = label.x + label.width/2 < WORLD.width/2 ? label.x+label.width+16 : label.x-width-16;
+    }
+    ctx.fillText(p.text, x+width/2, y);
     ctx.restore();
   }
 }

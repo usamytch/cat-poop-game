@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <base href="../">
   <title>Экраны игры</title>
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
   <link rel="icon" href="favicon-32.png">
 </head>
 <body>
@@ -46,6 +46,17 @@
       player.urge = player.maxUrge*0.99;
       urgencyFeedbackStage = 3;
     }
+    if (params.has("labels")) {
+      const grass = decorItems.find(d => d.ruleKind === "streetGrass");
+      if (grass) {
+        player.x = grass.x + (grass.width-player.size)/2;
+        player.y = grass.y + (grass.height-player.size)/2;
+        locationRuleState.streetHidden = true;
+      }
+      if (room === "kitchen") locationRuleState.kitchenBlockedPulse = 10;
+      comboPopups.push({ x:10, y:150, text:"💊 -50% срочности!", timer:80 });
+      comboPopups.push({ x:1190, y:-10, text:"HIT! 1/3", timer:60 });
+    }
     lifeLostReason = params.get("reason") || "caught";
     lifeLostTimer = 150;
     pauseReason = "manual";
@@ -80,7 +91,7 @@
       const samples = ["А · Arial", "Б · Verdana", "В · Аркада"];
       samples.forEach((name, i) => {
         const x = 248+i*352;
-        const family = i === 1 ? "Verdana, sans-serif" : "Arial";
+        const family = i === 1 ? LABEL_FONT : "Arial";
         function label(text, y, size, color) {
           if (i === 2) {
             _arcadeText(text.toUpperCase(), x, y, size/8, color, 258);

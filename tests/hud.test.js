@@ -93,15 +93,30 @@ describe('unified bottom HUD', () => {
 
     // Reproduces the old cache divergence caused by ctx.save()/restore(): the
     // helper remembers 15px while the actual canvas returns to a smaller font.
-    setFont('bold 15px Arial');
+    setFont('bold 15px Verdana, Arial, sans-serif');
     ctxMock.font = '11px monospace';
     currentLocation = locationThemes.find(theme => theme.key === 'basement');
     drawUI();
 
-    expect(fonts.get('×3')).toBe('bold 15px Arial');
-    expect(fonts.get('🕸️ Подвал · 1/5 · Уровень 1/25')).toBe('bold 15px Arial');
-    expect(fonts.get('💩 ХОЧЕТСЯ')).toBe('bold 14px Arial');
-    expect(fonts.get('0%')).toBe('bold 14px Arial');
+    expect(fonts.get('×3')).toBe('bold 15px Verdana, Arial, sans-serif');
+    expect(fonts.get('🕸️ Подвал · 1/5 · Уровень 1/25')).toBe('bold 15px Verdana, Arial, sans-serif');
+    expect(fonts.get('💩 ХОЧЕТСЯ')).toBe('bold 14px Verdana, Arial, sans-serif');
+    expect(fonts.get('0%')).toBe('bold 14px Verdana, Arial, sans-serif');
+  });
+
+  it('uses Verdana for labels and keeps the arcade lettering for titles and actions', () => {
+    const fonts = new Map();
+    ctxMock.fillText.mockImplementation(label => fonts.set(label, ctxMock.font));
+    setTestGameState('start');
+    drawStartScreen();
+    expect(fonts.get(DIFF.normal.label)).toBe('bold 21px Verdana, Arial, sans-serif');
+    expect(fonts.get('Хозяин со 2 уровня')).toBe('16px Verdana, Arial, sans-serif');
+    expect(fonts.has('CAT POOP GAME')).toBe(false);
+    expect(fonts.has('ИГРАТЬ')).toBe(false);
+    expect(_arcadeText.mock.calls.map(([text]) => text)).toEqual(expect.arrayContaining(['CAT POOP GAME', 'ИГРАТЬ']));
+    setTestGameState('paused');
+    drawOverlay();
+    expect(fonts.get('Enter / Esc / P — продолжить')).toBe('20px Verdana, Arial, sans-serif');
   });
 
   it('renders all active effects as stable chips', () => {
@@ -148,10 +163,12 @@ describe('unified bottom HUD', () => {
     const rects = ctxMock.roundRect.mock.calls;
     const chips = rects.filter(([, , w, h]) => w === 64 && h === 24);
     const [x, y, width] = rects.at(-1);
-    const [, percentX] = ctxMock.fillText.mock.calls.find(([text]) => text === '99%');
+    const [, percentX, , percentWidth] = ctxMock.fillText.mock.calls.find(([text]) => text === '99%');
+    const [, labelX, , labelWidth] = ctxMock.fillText.mock.calls.find(([text]) => text.includes('ХОЧЕТСЯ'));
     const chipBottom = chips[0][1] + chips[0][3] + 0.75;
     expect(y - 1.5 - chipBottom).toBeGreaterThanOrEqual(12);
-    expect(percentX - 36 - (x + width + 1.5)).toBeGreaterThanOrEqual(16);
+    expect(x - 1.5 - (labelX + labelWidth)).toBeGreaterThanOrEqual(16);
+    expect(percentX - percentWidth - (x + width + 1.5)).toBeGreaterThanOrEqual(16);
   });
 
   it('keeps the same label contract in panic and only changes its icon/color', () => {
@@ -179,6 +196,31 @@ describe('unified bottom HUD', () => {
 });
 
 describe('run overlays', () => {
+  it('keeps the room label clear of the cat and its active bonus icons', () => {
+    speedBoostTimer = 300;
+    for (const status of ['streetHidden', 'kitchenBlockedPulse']) {
+      locationRuleState[status] = 1;
+      player.y = 10;
+      expect(playerLabelBounds().y).toBeGreaterThanOrEqual(player.y + player.size + 48);
+      player.y = 320;
+      const { y, height } = playerLabelBounds();
+      expect(y + height).toBeLessThanOrEqual(player.y - 48);
+      locationRuleState[status] = 0;
+    }
+  });
+
+  it('moves a wide pickup label clear of the kitchen warning', () => {
+    player.x = player.y = 10;
+    speedBoostTimer = 300;
+    locationRuleState.kitchenBlockedPulse = 10;
+    comboPopups.push({ x:10, y:150, text:'💊 -50% срочности!', timer:80 });
+    ctxMock.measureText.mockReturnValueOnce({ width:240 });
+    drawComboPopups();
+    const { x, width } = playerLabelBounds();
+    const [, center] = ctxMock.fillText.mock.calls[0];
+    expect(center - 120 - (x + width)).toBeGreaterThanOrEqual(16);
+  });
+
   it('keeps world labels out of the overlay text', () => {
     ctxMock.translate.mockClear();
     drawLitterBox();

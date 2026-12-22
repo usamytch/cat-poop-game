@@ -2,7 +2,7 @@
 // particles.test.js
 // ==========================================
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
-import { loadGame } from './setup.js';
+import { loadGame, ctxMock } from './setup.js';
 
 beforeAll(() => {
   loadGame();
@@ -113,6 +113,24 @@ describe('updateOverlayParticles()', () => {
 
 // ---------------------------------------------------------------------------
 describe('comboPopups', () => {
+  it('keeps a hit at the top of the field visible as its popup rises', () => {
+    comboPopups.push({ x: 600, y: -10, text: 'HIT! 1/3', timer: 60 });
+    updateComboPopups();
+    drawComboPopups();
+    expect(ctxMock.fillText).toHaveBeenCalledWith('HIT! 1/3', 600, 40);
+  });
+
+  it('keeps wide bonus labels inside the field at either edge', () => {
+    const text = '💊 -50% срочности!';
+    for (const x of [10, WORLD.width-10]) {
+      ctxMock.measureText.mockReturnValueOnce({ width: 240 });
+      comboPopups.push({ x, y: 156, text, timer: 80 });
+    }
+    drawComboPopups();
+    expect(ctxMock.fillText).toHaveBeenCalledWith(text, 132, 120);
+    expect(ctxMock.fillText).toHaveBeenCalledWith(text, WORLD.width-132, 120);
+  });
+
   it('timer decreases each frame via updateComboPopups()', () => {
     comboPopups.push({ x: 100, y: 100, text: 'HIT!', timer: 10, color: '#fff' });
     updateComboPopups();

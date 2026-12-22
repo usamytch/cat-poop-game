@@ -617,12 +617,13 @@ function drawLocationRuleForeground() {
   ctx.ellipse(player.x + player.size/2, player.y + player.size - 2, 32, 13, 0, 0, Math.PI*2);
   ctx.fill();
   if (locationRuleState.streetHidden) {
+    const { x, y, width, height } = playerLabelBounds();
     ctx.fillStyle = "rgba(20,45,16,0.82)";
-    ctx.beginPath(); ctx.roundRect(player.x - 9, player.y - 25, 54, 22, 10); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(x, y, width, height, 10); ctx.fill();
     ctx.fillStyle = "#dff5d6";
-    ctx.font = "bold 12px Arial";
+    setLabelFont("bold 12px");
     ctx.textAlign = "center";
-    ctx.fillText("НЕ ВИДНО", player.x + player.size / 2, player.y - 10);
+    ctx.fillText("НЕ ВИДНО", x + width/2, y + 15, width-24);
   }
   ctx.restore();
 }

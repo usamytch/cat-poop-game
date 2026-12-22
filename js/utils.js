@@ -269,3 +269,21 @@ function drawCollageSprite(img, cx, cy, size, options, fallback) {
 function setFont(f) {
   if (ctx.font !== f) ctx.font = f;
 }
+
+const LABEL_FONT = "Verdana, Arial, sans-serif";
+
+function setLabelFont(style) {
+  setFont(style + " " + LABEL_FONT);
+}
+
+function playerLabelBounds() {
+  const kitchen = locationRuleState.kitchenBlockedPulse > 0;
+  if (!kitchen && !locationRuleState.streetHidden) return null;
+  const width = kitchen ? 172 : 96;
+  const height = kitchen ? 28 : 22;
+  const x = clamp(player.x + (player.size-width)/2, 12, WORLD.width-width-12);
+  // Между котом и подписью могут быть иконки активных бонусов.
+  const gap = speedBoostTimer > 0 || yarnFreezeTimer > 0 ? 56 : 28;
+  const top = player.y - gap - height;
+  return { x, y:top >= 12 ? top : player.y + player.size + gap, width, height };
+}
