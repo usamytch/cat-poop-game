@@ -5,21 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <base href="../">
   <title>Экраны игры</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=4">
   <link rel="icon" href="favicon-32.png">
 </head>
 <body>
+  <div id="rotate-overlay"><p>Поверни телефон горизонтально</p></div>
   <canvas id="gameCanvas"></canvas>
   <script>
     // Статичные кадры для браузерной приёмки. Никаких записей в профиль.
     Object.defineProperty(window, "localStorage", { value:{ getItem:() => null, setItem() {} } });
     window.requestAnimationFrame = () => 0;
     for (const type of ["keydown","click","touchstart"]) {
-      window.addEventListener(type, e => e.stopImmediatePropagation(), true);
+      window.addEventListener(type, e => { if (e.isTrusted) e.stopImmediatePropagation(); }, true);
     }
   </script>
   <script type="module">
     import { loadBrowserGame } from "./tests/load-browser-game.js";
+    const portrait = matchMedia("(orientation: portrait) and (max-width: 1024px)");
+    if (portrait.matches) await new Promise(resolve => portrait.addEventListener("change", resolve, { once:true }));
     await loadBrowserGame();
     const screens = ["start","playing","paused","lifeLost","accident","caught","lose","actComplete","win","tutorialComplete"];
     const params = new URLSearchParams(location.search);
@@ -32,7 +35,17 @@
     score = 1234567;
     gameMode = "normal";
     if (target !== "start") setGameState(GameState.PLAYING);
+    const room = params.get("room");
+    if (room === "basement") cheatBasement = true;
+    else if (room === "dfs") cheatDfs = true;
+    else if (room) cheatLocationKey = room;
     generateLevel();
+    if (params.has("panic")) {
+      speedBoostTimer = yarnFreezeTimer = 300;
+      catnipTimer = 600;
+      player.urge = player.maxUrge*0.99;
+      urgencyFeedbackStage = 3;
+    }
     lifeLostReason = params.get("reason") || "caught";
     lifeLostTimer = 150;
     pauseReason = "manual";
@@ -49,7 +62,47 @@
     currentHabitChoices = RUN_HABITS.slice(0,count);
     selectedHabitKeys = RUN_HABITS.flatMap((h,i) => Array(i<count ? 4 : 5).fill(h.key));
     runActReports = Array(5).fill(currentActReport);
+    if (IS_MOBILE && params.has("held")) {
+      const rect = canvas.getBoundingClientRect();
+      const press = new Event("touchstart", { cancelable:true });
+      press.changedTouches = [{
+        identifier:1, clientX:rect.right-rect.width*canvasInset/canvas.width/2, clientY:rect.top+506*rect.height/WORLD.height,
+      }];
+      canvas.dispatchEvent(press);
+    }
+    if (params.has("fonts")) window.drawStartScreen = drawFontSamples;
     draw();
+
+    function drawFontSamples() {
+      _drawMenuRoom();
+      ctx.textAlign = "center";
+      _arcadeText("CAT POOP GAME", 600, 92, 8, SCREEN_HONEY, 820, 1);
+      const samples = ["А · Arial", "Б · Verdana", "В · Аркада"];
+      samples.forEach((name, i) => {
+        const x = 248+i*352;
+        const family = i === 1 ? "Verdana, sans-serif" : "Arial";
+        function label(text, y, size, color) {
+          if (i === 2) {
+            _arcadeText(text.toUpperCase(), x, y, size/8, color, 258);
+          } else {
+            setFont("bold "+size+"px "+family);
+            ctx.fillStyle = color;
+            ctx.fillText(text, x, y+size*.35, 258);
+          }
+        }
+        ctx.fillStyle = SCREEN_MUTED;
+        setFont("bold 22px Arial");
+        ctx.fillText(name, x, 217);
+        _screenPanel({ x:x-145, y:258, w:290, h:96 }, true);
+        label("Променад до лотка", 288, 21, SCREEN_HONEY);
+        setFont("16px "+family);
+        ctx.fillStyle = SCREEN_PAPER;
+        ctx.fillText("Хозяин со 2 уровня", x, 330);
+        label("СЧЁТ 1234567", 424, 20, SCREEN_HONEY);
+        label("ХОЧЕТСЯ", 482, 20, SCREEN_PAPER);
+        label("Ванная · 5/5", 540, 20, SCREEN_PAPER);
+      });
+    }
     document.title = "Кадр " + target;
   </script>
 </body>

@@ -2,11 +2,23 @@
 // UTILS — shared helpers
 // ==========================================
 
+// Широкий touch-экран оставляет по бокам место для управления.
+// Отступ в физических пикселях не входит в размеры фоновых буферов.
+let canvasInset = 0;
+
+function worldPixelWidth() {
+  return canvas.width - 2*canvasInset;
+}
+
+function touchSideWidth() {
+  return canvasInset * WORLD.width / worldPixelWidth();
+}
+
 // Мир, клики и тапы остаются в 1200×700 при любом размере буфера.
 function canvasPoint(event) {
   const rect = canvas.getBoundingClientRect();
   return {
-    x: (event.clientX - rect.left) * WORLD.width / rect.width,
+    x: ((event.clientX - rect.left) * canvas.width / rect.width - canvasInset) * WORLD.width / worldPixelWidth(),
     y: (event.clientY - rect.top) * WORLD.height / rect.height,
   };
 }
@@ -18,9 +30,12 @@ function resizeGameCanvas(rect, density) {
   const width = Math.max(1, Math.round(rect.width * scale));
   const height = Math.max(1, Math.round(rect.height * scale));
   if (canvas.width === width && canvas.height === height) return false;
+  const extra = width - height*WORLD.width/WORLD.height;
+  canvasInset = extra > 2 ? Math.round(extra/2) : 0;
   canvas.width = width;
   canvas.height = height;
-  ctx.setTransform(width / WORLD.width, 0, 0, height / WORLD.height, 0, 0);
+  ctx.setTransform(worldPixelWidth() / WORLD.width, 0, 0, height / WORLD.height, canvasInset, 0);
+  window.layoutTouchControls?.();
   _emojiCache.clear();
   _movingSprites = new WeakMap();
   return true;

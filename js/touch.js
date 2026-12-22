@@ -23,24 +23,36 @@ if (IS_MOBILE) {
 
 
   // ===== КОНФИГУРАЦИЯ ДЖОЙСТИКА =====
-  // Все координаты — в пространстве canvas (1200×700)
+  // Слева от комнаты x < 0, справа x > WORLD.width.
   const JOY = {
-    cx: 146,        // центр джойстика X
-    cy: 580,        // центр джойстика Y
-    outerR: 80,     // радиус внешнего кольца
-    innerR: 36,     // радиус ручки
-    stickX: 146,    // текущее положение ручки X
-    stickY: 580,    // текущее положение ручки Y
     active: false,  // палец на джойстике
     touchId: null,  // идентификатор касания
   };
 
   // ===== КНОПКИ ДЕЙСТВИЙ =====
   // Кнопка "Выстрел 💩" — правый нижний угол
-  const BTN_SHOOT = { cx: 1070, cy: 590, r: 60, label: "💩", touchId: null };
-  // Кнопка мьюта — верхний правый угол, всегда видна
-  const BTN_MUTE = { cx: 1090, cy: 45, r: 38 };
-  const BTN_PAUSE = { cx: 1000, cy: 45, r: 32 };
+  const BTN_SHOOT = { label: "💩", touchId: null };
+  const BTN_MUTE = { cy: 80, r: 46 };
+  const BTN_PAUSE = { cy: 200, r: 46 };
+
+  canvas.classList?.add("touch");
+  resizeGameCanvas(canvas.getBoundingClientRect(), window.devicePixelRatio || 1);
+  window.layoutTouchControls = function() {
+    const half = touchSideWidth()/2;
+    if (half < 60) return;
+    const dx = JOY.active ? JOY.stickX-JOY.cx : 0;
+    const dy = JOY.active ? JOY.stickY-JOY.cy : 0;
+    JOY.cx = -half;
+    JOY.cy = 506;
+    JOY.outerR = Math.min(80, half-18);
+    JOY.innerR = JOY.outerR*0.45;
+    JOY.stickX = JOY.cx+dx;
+    JOY.stickY = JOY.cy+dy;
+    BTN_SHOOT.cx = BTN_MUTE.cx = BTN_PAUSE.cx = WORLD.width+half;
+    BTN_SHOOT.cy = JOY.cy;
+    BTN_SHOOT.r = Math.min(68, JOY.outerR);
+  };
+  window.layoutTouchControls();
 
   // ===== ВСПОМОГАТЕЛЬНАЯ ФУНКЦИЯ: попадание в круг =====
   function inCircle(px, py, cx, cy, r) {
@@ -85,7 +97,7 @@ if (IS_MOBILE) {
 
       // Джойстик
       if (gameState === GameState.PLAYING &&
-          inCircle(x, y, JOY.cx, JOY.cy, JOY.outerR + 20) && JOY.touchId === null) {
+          inCircle(x, y, JOY.cx, JOY.cy, JOY.outerR + 12) && JOY.touchId === null) {
         JOY.active  = true;
         JOY.touchId = touch.identifier;
         JOY.stickX  = x;
@@ -153,26 +165,13 @@ if (IS_MOBILE) {
   canvas.addEventListener("touchend",    onTouchEnd, { passive: false });
   canvas.addEventListener("touchcancel", onTouchEnd, { passive: false });
 
-  // Координаты касания неизменны. Ослабляем только тот круг, под который
-  // попадает герой или лоток, чтобы за кнопкой был виден момент перехвата.
-  function controlOpacity(button) {
-    if (gameState !== GameState.PLAYING) return 1;
-    const radius = button.r || button.outerR;
-    const near = (x, y, margin) => inCircle(x, y, button.cx, button.cy, radius + margin);
-    if (near(player.x + player.size/2, player.y + player.size/2, FEEDBACK.playerVisualSize/2) ||
-        (owner.active && near(owner.x + owner.width/2, owner.y + owner.height/2, FEEDBACK.ownerVisualSize/2))) {
-      return 0.26;
-    }
-    return near(litterBox.x + litterBox.width/2, litterBox.y + litterBox.height/2, litterBox.width/2) ? 0.48 : 1;
-  }
-
   // ===== ОТРИСОВКА МОБИЛЬНЫХ КОНТРОЛОВ =====
   // Вызывается из draw() в renderer.js
   function drawTouchControls() {
+    if (touchSideWidth() < 120) return;
     ctx.save();
 
     // --- Кнопка мьюта — всегда видна в правом верхнем углу ---
-    ctx.globalAlpha = controlOpacity(BTN_MUTE);
     ctx.beginPath();
     ctx.arc(BTN_MUTE.cx, BTN_MUTE.cy, BTN_MUTE.r, 0, Math.PI*2);
     ctx.fillStyle = muted ? "rgba(174,69,55,0.86)" : "rgba(48,35,49,0.72)";
@@ -185,7 +184,6 @@ if (IS_MOBILE) {
     ctx.fillText(muted ? "🔇" : "🔊", BTN_MUTE.cx, BTN_MUTE.cy + 9);
 
     if (gameState === GameState.PLAYING) {
-      ctx.globalAlpha = controlOpacity(BTN_PAUSE);
       ctx.beginPath();
       ctx.arc(BTN_PAUSE.cx, BTN_PAUSE.cy, BTN_PAUSE.r, 0, Math.PI*2);
       ctx.fillStyle = "rgba(48,35,49,0.72)";
@@ -199,12 +197,11 @@ if (IS_MOBILE) {
 
       // --- Джойстик ---
       // Внешнее кольцо
-      ctx.globalAlpha = controlOpacity(JOY);
       ctx.beginPath();
       ctx.arc(JOY.cx, JOY.cy, JOY.outerR, 0, Math.PI*2);
-      ctx.fillStyle = "rgba(255,255,255,0.10)";
+      ctx.fillStyle = "rgba(48,35,49,0.52)";
       ctx.fill();
-      ctx.strokeStyle = "rgba(255,255,255,0.35)";
+      ctx.strokeStyle = "rgba(255,241,206,0.84)";
       ctx.lineWidth = 3;
       ctx.stroke();
 
@@ -220,27 +217,32 @@ if (IS_MOBILE) {
 
       // Ручка джойстика
       ctx.beginPath();
-      ctx.arc(JOY.stickX, JOY.stickY, JOY.innerR, 0, Math.PI*2);
-      ctx.fillStyle = JOY.active ? "rgba(255,213,79,0.65)" : "rgba(255,255,255,0.35)";
+      const dx = JOY.stickX - JOY.cx, dy = JOY.stickY - JOY.cy;
+      const travel = Math.min(1, (JOY.outerR - JOY.innerR) / Math.max(1, Math.hypot(dx, dy)));
+      ctx.arc(JOY.cx+dx*travel, JOY.cy+dy*travel, JOY.innerR, 0, Math.PI*2);
+      ctx.fillStyle = JOY.active ? "#ffda57" : "rgba(255,241,206,0.55)";
       ctx.fill();
       ctx.strokeStyle = "rgba(255,255,255,0.6)";
       ctx.lineWidth = 2;
       ctx.stroke();
 
       // --- Кнопка выстрела ---
-      ctx.globalAlpha = controlOpacity(BTN_SHOOT);
       ctx.beginPath();
       ctx.arc(BTN_SHOOT.cx, BTN_SHOOT.cy, BTN_SHOOT.r, 0, Math.PI*2);
-      ctx.fillStyle = BTN_SHOOT.touchId !== null
-        ? "rgba(255,213,79,0.65)"
-        : tutorialCanShoot() ? "rgba(139,69,19,0.55)" : "rgba(80,80,80,0.40)";
+      const enabled = tutorialCanShoot();
+      const pressed = enabled && BTN_SHOOT.touchId !== null;
+      ctx.fillStyle = "rgba(48,35,49,0.80)";
       ctx.fill();
-      ctx.strokeStyle = "rgba(255,255,255,0.5)";
+      ctx.strokeStyle = "rgba(255,241,206,0.84)";
       ctx.lineWidth = 3;
       ctx.stroke();
-      ctx.font = "36px Arial";
+      ctx.beginPath();
+      ctx.arc(BTN_SHOOT.cx, BTN_SHOOT.cy, BTN_SHOOT.r-(pressed ? 16 : 10), 0, Math.PI*2);
+      ctx.fillStyle = enabled ? (pressed ? "#ff9148" : "#ffda68") : "#aaa1b0";
+      ctx.fill();
+      ctx.font = "52px Arial";
       ctx.textAlign = "center";
-      ctx.fillText(tutorialCanShoot() ? BTN_SHOOT.label : "🔒", BTN_SHOOT.cx, BTN_SHOOT.cy + 13);
+      ctx.fillText(enabled ? BTN_SHOOT.label : "🔒", BTN_SHOOT.cx, BTN_SHOOT.cy + (pressed ? 22 : 18));
 
     }
 

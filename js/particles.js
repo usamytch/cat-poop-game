@@ -28,7 +28,7 @@ function getEmojiCanvas(emoji, size) {
   if (_emojiCache.has(key)) return _emojiCache.get(key);
   const ec = document.createElement('canvas');
   const pad = 4;
-  ec.width = ec.height = Math.ceil((size + pad * 2) * canvas.width / WORLD.width);
+  ec.width = ec.height = Math.ceil((size + pad * 2) * worldPixelWidth() / WORLD.width);
   const ectx = ec.getContext('2d');
   ectx.scale(ec.width / (size + pad * 2), ec.height / (size + pad * 2));
   ectx.font = size + 'px Arial';

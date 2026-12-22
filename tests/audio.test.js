@@ -89,7 +89,7 @@ describe('melody data constants', () => {
     expect(panic.duration).toBeLessThan(calm.duration);
   });
 
-  it('makes the final pre-accident tier faster and more fractured than panic', () => {
+  it('retains the original tritone cuts in the classic mix', () => {
     for (const [key, normal] of Object.entries(_LOCATION_MELODIES)) {
       const panic = _LOCATION_PANIC_MELODIES[key];
       const imminent = _LOCATION_IMMINENT_MELODIES[key];
@@ -101,7 +101,7 @@ describe('melody data constants', () => {
     }
   });
 
-  it('adds offbeat doubles and rests only in the hall without shifting the loop', () => {
+  it('keeps the hall offbeat doubles and rests without shifting the loop', () => {
     const panic = getLocationMelody('hall', 'panic');
     const end = getLocationMelody('hall', 'imminent');
     expect(panic.duration).toBe(_LOCATION_PANIC_MELODIES.hall.duration);
@@ -111,12 +111,63 @@ describe('melody data constants', () => {
       expect(end.notes.some(n => n[1] === beat)).toBe(true);
       expect(end.notes.every(n => n[1] >= beat + 8 || n[1] + n[2] <= beat + 7.25)).toBe(true);
     }
-    expect(getLocationMelody('country', 'panic')).toBe(_LOCATION_PANIC_MELODIES.country);
-    gameOptions.set('qa', '1');
+  });
+
+  it('scores all three pressure stages per room without changing the clock or the classic mix', () => {
     gameOptions.set('music', 'classic');
-    expect(getLocationMelody('hall', 'panic')).toBe(_LOCATION_PANIC_MELODIES.hall);
-    gameOptions.delete('music');
-    gameOptions.delete('qa');
+    try {
+      for (const [mode, catalog] of Object.entries({
+        pressure: _LOCATION_PRESSURE_MELODIES,
+        panic: _LOCATION_PANIC_MELODIES,
+        imminent: _LOCATION_IMMINENT_MELODIES,
+      })) {
+        for (const [key, classic] of Object.entries(catalog)) {
+          const theme = getLocationMelody(key, mode);
+          expect(theme.duration).toBe(classic.duration);
+          expect(theme.beats).toBe(classic.beats);
+          expect(theme.notes).not.toEqual(classic.notes);
+          expect(getLocationMelody(key, mode)).toBe(theme);
+          expect(theme.notes.every(([freq, beat, duration, volume], i, notes) =>
+            freq > 0 && volume > 0 && volume < 0.1 && beat >= 0 && duration > 0 &&
+            beat + duration <= theme.beats && (!i || notes[i-1][1] <= beat))).toBe(true);
+          if (key === 'country') {
+            expect(new Set(theme.notes.map(n => n[5] || 1))).toEqual(new Set([1, 2, 3, 4, 5]));
+          }
+          gameOptions.set('qa', '1');
+          expect(getLocationMelody(key, mode)).toBe(classic);
+          gameOptions.delete('qa');
+        }
+      }
+    } finally {
+      gameOptions.delete('qa');
+      gameOptions.delete('music');
+    }
+  });
+
+  it('increases the rate of audible attacks at each step, even with locked country layers', () => {
+    for (const { key } of locationThemes) {
+      for (let layer = 1; layer <= (key === 'country' ? 5 : 1); layer++) {
+        let rate = 0;
+        for (const mode of ['calm', 'pressure', 'panic', 'imminent']) {
+          const theme = getLocationMelody(key, mode);
+          const active = theme.notes.filter(n => (n[5] || 1) <= layer);
+          const next = new Set(active.map(n => n[1].toFixed(4))).size / theme.duration;
+          expect(next, key + ' ' + mode + ' layer ' + layer).toBeGreaterThan(rate);
+          rate = next;
+        }
+      }
+    }
+  });
+
+  it('leaves a breath before the last-tier downbeats, including the six-eighth waltz', () => {
+    for (const { key } of locationThemes) {
+      const { notes, beats } = getLocationMelody(key, 'imminent');
+      const bar = key === 'bathroom' ? 6 : 8;
+      for (let beat = 0; beat < beats; beat += bar) {
+        expect(notes.some(n => n[1] === beat && !n[5])).toBe(true);
+        expect(notes.every(n => n[1] >= beat + bar || n[1] + n[2] <= beat + bar - 0.5)).toBe(true);
+      }
+    }
   });
 
   it('panic notes keep the scheduler tuple contract', () => {
@@ -156,7 +207,7 @@ describe('location-aware soundtrack selection', () => {
     setMusicPressureStage(2);
     expect(_musicChannel.theme.key).toBe('basement');
     expect(_musicChannel.mode).toBe('panic');
-    expect(_musicChannel.theme).toBe(_LOCATION_PANIC_MELODIES.basement);
+    expect(_musicChannel.theme).toBe(getLocationMelody('basement', 'panic'));
   });
 
   it('selects the fractured imminent theme for the final pressure stage', () => {
@@ -165,7 +216,7 @@ describe('location-aware soundtrack selection', () => {
     setMusicPressureStage(3);
     expect(_musicChannel.theme.key).toBe('kitchen');
     expect(_musicChannel.mode).toBe('imminent');
-    expect(_musicChannel.theme).toBe(_LOCATION_IMMINENT_MELODIES.kitchen);
+    expect(_musicChannel.theme).toBe(getLocationMelody('kitchen', 'imminent'));
   });
 
   it('syncLocationMelody switches themes when a new location starts', () => {
@@ -306,7 +357,7 @@ describe('panic melody triggered by player urge threshold', () => {
     player.update();
     const channel = _musicChannel;
     expect(channel.mode).toBe('imminent');
-    expect(channel.theme).toBe(_HALL_RHYTHMS.imminent);
+    expect(channel.theme).toBe(getLocationMelody('hall', 'imminent'));
     expect(urgencyFeedbackStage).toBe(3);
     player.update();
     expect(_musicChannel).toBe(channel);

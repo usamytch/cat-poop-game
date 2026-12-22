@@ -177,14 +177,20 @@ function draw() {
     ? simulationTimeMs
     : Date.now();
 
-  ctx.setTransform(canvas.width / WORLD.width, 0, 0, canvas.height / WORLD.height, 0, 0);
-  ctx.clearRect(0,0,WORLD.width,WORLD.height);
+  ctx.setTransform(worldPixelWidth() / WORLD.width, 0, 0, canvas.height / WORLD.height, canvasInset, 0);
+  const side = touchSideWidth();
+  ctx.clearRect(-side,0,WORLD.width+2*side,WORLD.height);
+  if (side) {
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0,0,WORLD.width,WORLD.height); ctx.clip();
+  }
 
   const _urgeRatio = player.urge / player.maxUrge;
   const _inPanic = gameState === GameState.PLAYING && urgencyFeedbackStage > 0;
 
   if (gameState === GameState.START) {
     drawStartScreen();
+    if (side) ctx.restore();
     if (IS_MOBILE) drawTouchControls();
     return;
   }
@@ -235,6 +241,7 @@ function draw() {
   drawTutorialGuidance();
 
   if (gameState !== GameState.PLAYING && gameState !== GameState.START) drawOverlay();
+  if (side) ctx.restore();
   if (IS_MOBILE) drawTouchControls();
 
   // Debug: steering overlay (Shift+G) — поверх всего, только в playing

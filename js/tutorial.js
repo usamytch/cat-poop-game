@@ -313,17 +313,17 @@ function getTutorialPrompt() {
     });
     if (onLitter) return "Зайди в лоток и стой — прогресс сбросится, если уйти";
     if (tutorialState.movedDistance < 140) {
-      return IS_MOBILE ? "Веди жёлтый джойстик и обойди шкаф" : "Двигайся WASD или стрелками и обойди шкаф";
+      return IS_MOBILE ? "Веди кота джойстиком слева и обойди шкаф" : "Двигайся WASD или стрелками и обойди шкаф";
     }
-    if (player.urge < 50) return "Шкала срочности растёт постоянно — следи за ней";
-    return "Оранжевая шкала предупреждает: пора к лотку";
+    if (player.urge < 50) return "Беги к лотку с двумя лапками и стой в нём";
+    return "Шкала растёт! Скорее к лотку с двумя лапками";
   }
 
   if (stage === 1) {
-    if (tutorialState.comboDone) return "COMBO! Хозяин бежит — используй окно и доберись до лотка";
+    if (tutorialState.comboDone) return "COMBO! Лоток открыт — беги, пока хозяин не вернулся";
     if (tutorialState.blockedShots > 0) return "Мебель остановила снаряд — выйди на прямую линию";
     if (tutorialState.shotsFired === 0) {
-      return IS_MOBILE ? "Нажми 💩: выстрел сам целится в хозяина" : "Нажми Пробел или X: выстрел сам целится в хозяина";
+      return IS_MOBILE ? "Нажми 💩. Три попадания подряд откроют лоток" : "Стреляй пробелом или X. Три попадания подряд откроют лоток";
     }
     return `Попадания: ${comboCount}/3 · промах сбрасывает серию`;
   }

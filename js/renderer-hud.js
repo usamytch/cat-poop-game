@@ -3,6 +3,22 @@
 // ==========================================
 
 // ===== ЛОТОК =====
+function _litterPaw(x, y, angle) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.beginPath();
+  ctx.ellipse(0, 5, 7.5, 5.5, 0, 0, Math.PI*2);
+  for (const side of [-1, 1]) {
+    ctx.moveTo(side*8.5, -2);
+    ctx.ellipse(side*8.5, -2, 2.5, 3.5, side*0.4, 0, Math.PI*2);
+    ctx.moveTo(side*3.5, -7);
+    ctx.ellipse(side*3.5, -7, 2.7, 3.8, side*0.2, 0, Math.PI*2);
+  }
+  ctx.fill();
+  ctx.restore();
+}
+
 function drawLitterBox() {
   const isPanic = urgencyFeedbackStage > 0;
   const isBasement = currentLocation.key === "basement";
@@ -131,24 +147,28 @@ function drawLitterBox() {
     ctx.beginPath(); ctx.roundRect(lx - 5, ly, lw + 10, lh + 4, r); ctx.fill();
   }
 
-  // --- Подпись ---
+  // --- Метка цели ---
   if (gameState !== GameState.PLAYING) {
     ctx.restore();
     return;
   }
-  setFont("bold 12px Arial");
-  ctx.textAlign = "center";
   if (!isPooping) {
-    // Подпись внутри лотка не перекрывает HUD на последнем ряду или проход в лабиринте.
     const cx = litterBox.x + litterBox.width / 2;
     const cy = litterBox.y + litterBox.height / 2 + 4;
     const locked = isTutorialActive() && tutorialState.stage === 1 && !tutorialState.comboDone;
-    const litterLabel = locked ? "🔒 Сначала COMBO" : "🐾 Лоток";
-    const width = locked ? 138 : 64;
-    ctx.fillStyle = "#fff1ce";
-    ctx.beginPath(); ctx.roundRect(cx - width/2, cy - 12, width, 24, 8); ctx.fill();
-    ctx.fillStyle = "#49303a";
-    ctx.fillText(litterLabel, cx, cy + 4);
+    if (locked) {
+      ctx.fillStyle = "#49303a";
+      ctx.beginPath(); ctx.roundRect(cx-13,cy-2,26,17,3); ctx.fill();
+      ctx.strokeStyle = "#49303a";
+      ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.arc(cx,cy-3,8,Math.PI,Math.PI*2); ctx.stroke();
+      ctx.fillStyle = "#ffda60";
+      ctx.fillRect(cx-2,cy+3,4,7);
+    } else {
+      ctx.fillStyle = isBasement ? "#ffdf8a" : "#503024";
+      _litterPaw(cx-12, cy+7, -0.24);
+      _litterPaw(cx+12, cy-7, 0.24);
+    }
   }
 
   ctx.restore();
@@ -199,7 +219,7 @@ function _drawHudEffectChip(x, y, emoji, seconds, color) {
   ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.roundRect(x, y, w, h, 10); ctx.stroke();
   ctx.globalAlpha = 1;
-  setFont("bold 13px Arial");
+  setFont(IS_MOBILE ? "bold 16px Arial" : "bold 13px Arial");
   ctx.fillStyle = "#fff";
   ctx.textAlign = "center";
   ctx.fillText(emoji+" "+seconds+"с", x+w/2, y+17);
@@ -218,12 +238,10 @@ function drawUI() {
   const panelColor = p.ui || "rgba(30,20,10,0.72)";
   const panelR = 16;
 
-  // На touch нижние углы заняты джойстиком и кнопкой выстрела.
-  // Фон остаётся единым, а полезный контент живёт в центральном safe corridor.
-  const contentLeft = IS_MOBILE ? 244 : dockX + 18;
-  const contentRight = IS_MOBILE ? 970 : dockX + dockW - 18;
+  const contentLeft = dockX + 18;
+  const contentRight = dockX + dockW - 18;
   const topY = dockY + 25;
-  const infoFont = IS_MOBILE ? "bold 17px Arial" : "bold 15px Arial";
+  const infoFont = IS_MOBILE ? "bold 20px Arial" : "bold 15px Arial";
 
   // Тёмная подложка сохраняет контраст, цвет комнаты остаётся в верхнем слое.
   ctx.fillStyle = "#302331";
@@ -279,9 +297,9 @@ function drawUI() {
     const seconds = (Math.ceil(ticks / 6) / 10).toFixed(1).replace(".", ",");
     ctx.globalAlpha = 1;
     ctx.fillStyle = warning ? "#ffd784" : "#ffac91";
-    ctx.fillText("Рост ×2 "+(warning ? "через " : "ещё ")+seconds+" с", infoX, topY, IS_MOBILE ? 230 : 380);
+    ctx.fillText("Рост ×2 "+(warning ? "через " : "ещё ")+seconds+" с", infoX, topY, 380);
   } else {
-    ctx.fillText(locationText, infoX, topY, IS_MOBILE && !tutorial ? 230 : 380);
+    ctx.fillText(locationText, infoX, topY, 380);
   }
   ctx.globalAlpha = 1;
 
@@ -289,10 +307,11 @@ function drawUI() {
     ctx.fillStyle = "#ffd54f";
     setFont(infoFont);
     ctx.textAlign = "center";
-    ctx.fillText("СЧЁТ  "+score, IS_MOBILE ? 620 : WORLD.width/2, topY, 104);
+    ctx.fillText("СЧЁТ  "+score, WORLD.width/2, topY, IS_MOBILE ? 156 : 104);
   }
 
-  let effectX = 690;
+  const effectStart = IS_MOBILE ? 708 : 690;
+  let effectX = effectStart;
   const effectY = dockY + 8;
   if (speedBoostTimer > 0) {
     _drawHudEffectChip(effectX, effectY, "🐟", Math.ceil(speedBoostTimer/60), "#4fc3f7");
@@ -307,28 +326,26 @@ function drawUI() {
   }
 
   const modeText = tutorial
-    ? (IS_MOBILE ? "🎓" : "🎓 ОБУЧЕНИЕ")
-    : IS_MOBILE
-      ? (difficulty === "chaos" ? "😈" : "😼")
-      : progression.modifier
-        ? DIFF[difficulty].label+" · "+progression.modifier.label
-        : DIFF[difficulty].label;
+    ? "🎓 ОБУЧЕНИЕ"
+    : !IS_MOBILE && progression.modifier
+      ? DIFF[difficulty].label+" · "+progression.modifier.label
+      : DIFF[difficulty].label;
   ctx.fillStyle = "#f4e3cb";
-  setFont("bold 13px Arial");
+  setFont(IS_MOBILE ? "bold 17px Arial" : "bold 13px Arial");
   ctx.textAlign = "right";
-  const effectsRight = 690 + 2 * 80 + 64;
+  const effectsRight = effectStart + 2 * 80 + 64;
   ctx.fillText(modeText, contentRight, topY, contentRight - effectsRight - 20);
 
   // Нижняя строка: отдельный label, полноширинный bar и стабильный процент.
   const barY = dockY + 49;
   const barH = 15;
-  const labelW = IS_MOBILE ? 128 : 116;
-  const percentW = IS_MOBILE ? 66 : 60;
+  const labelW = IS_MOBILE ? 152 : 116;
+  const percentW = IS_MOBILE ? 80 : 60;
   const barX = contentLeft + labelW;
   const barW = contentRight - percentW - barX;
 
   ctx.fillStyle = panic ? "#ffb59f" : "#fff1ce";
-  setFont(IS_MOBILE ? "bold 16px Arial" : "bold 14px Arial");
+  setFont(IS_MOBILE ? "bold 20px Arial" : "bold 14px Arial");
   ctx.textAlign = "left";
   ctx.fillText(surge ? "БЕРИ 💊" : (panic ? "😱 " : "💩 ")+"ХОЧЕТСЯ", contentLeft, barY+13);
 
@@ -360,7 +377,7 @@ function drawUI() {
   }
 
   ctx.fillStyle = panic ? "#ffb59f" : "#fff";
-  setFont(IS_MOBILE ? "bold 16px Arial" : "bold 14px Arial");
+  setFont(IS_MOBILE ? "bold 20px Arial" : "bold 14px Arial");
   ctx.textAlign = "right";
   ctx.fillText(Math.floor(urgeRatio*100)+"%", contentRight, barY+13);
   ctx.textAlign = "left";
@@ -421,120 +438,105 @@ function drawLocationRuleBanner() {
 }
 
 // ===== СТАРТОВЫЙ ЭКРАН =====
-const SCREEN_INK = "#302331";
-const SCREEN_PAPER = "#fff1ce";
-const SCREEN_HONEY = "#ffcf74";
-const SCREEN_MUTED = "#e2cbc0";
+const SCREEN_INK = "#14132d";
+const SCREEN_PAPER = "#fff8de";
+const SCREEN_HONEY = "#ffda57";
+const SCREEN_MUTED = "#c1c5e1";
 
 function _screenTitle(title, y, size, color = SCREEN_HONEY) {
-  ctx.save();
-  ctx.textAlign = "center";
-  setFont("900 " + size + "px Arial");
-  ctx.shadowColor = "#251628";
-  ctx.shadowBlur = 0;
-  ctx.shadowOffsetY = Math.round(4 * canvas.height / WORLD.height);
+  _arcadeText(title, WORLD.width/2, y-size/2, Math.floor(size/7), color, 992, 1);
+}
+
+function _pixelPanel(x, y, w, h, color) {
   ctx.fillStyle = color;
-  ctx.fillText(title, WORLD.width/2, y, 992);
-  ctx.restore();
+  ctx.fillRect(x+8, y, w-16, h);
+  ctx.fillRect(x+4, y+4, w-8, h-8);
+  ctx.fillRect(x, y+8, w, h-16);
 }
 
 function _screenPanel(target, selected = false, primary = false) {
   const { x, y, w, h } = target;
-  const radius = Math.min(18, h / 3);
   const hover = target.type && startMenuHover === _startMenuTargetId(target);
-  const edge = selected || primary ? SCREEN_HONEY : "#997681";
-  const fill = primary ? SCREEN_HONEY : selected ? "#684145" : "#493341";
-  ctx.fillStyle = primary ? "#b56739" : "#241929";
-  ctx.beginPath(); ctx.roundRect(x, y, w, h, radius); ctx.fill();
-  ctx.fillStyle = fill;
-  ctx.beginPath(); ctx.roundRect(x+1, y+1, w-2, h-6, radius-1); ctx.fill();
-  ctx.strokeStyle = hover ? SCREEN_PAPER : edge;
-  ctx.lineWidth = hover || selected ? 3 : 1.5;
-  ctx.beginPath(); ctx.roundRect(x+1.5, y+1.5, w-3, h-3, radius-1.5); ctx.stroke();
-  ctx.fillStyle = primary ? "#fff3c2" : "#ffe4c342";
-  ctx.beginPath(); ctx.roundRect(x+18, y+6, w-36, 2, 1); ctx.fill();
+  const edge = selected || primary ? SCREEN_HONEY : "#636092";
+  _pixelPanel(x, y, w, h, primary ? "#ce5736" : selected ? "#b35b38" : "#121025");
+  _pixelPanel(x, y, w, h-4, hover ? "#fff" : edge);
+  _pixelPanel(x+3, y+3, w-6, h-10, primary ? SCREEN_HONEY : selected ? "#433351" : "#272749");
+  if (primary) {
+    ctx.fillStyle = "#fff6be";
+    ctx.fillRect(x+9, y+4, w-18, 4);
+  }
 }
 
-function _drawScreenButton(target, label, options = {}) {
+function _drawScreenButton(target, label) {
   const secondary = target.type === "menu" || target.type === "exitTutorial";
   _screenPanel(target, false, !secondary);
-  if (target.type === "play") {
-    ctx.strokeStyle = "rgba(255,244,204," + (.48 + .32 * Math.sin(_now * .003)) + ")";
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.roundRect(target.x+6,target.y+6,target.w-12,target.h-15,12); ctx.stroke();
+  const play = target.type === "play";
+  const x = target.x + target.w/2;
+  const y = target.y + target.h/2 - 2;
+  if (play) {
+    const color = Math.sin(_now * .005) > 0 ? SCREEN_HONEY : "#ff8653";
+    _arcadeText("▶", target.x-36, y, 4, color);
+    _arcadeText("◀", target.x+target.w+36, y, 4, color);
   }
-  setFont(options.font || "bold 22px Arial");
-  ctx.fillStyle = secondary ? SCREEN_PAPER : SCREEN_INK;
-  ctx.textAlign = "center";
-  ctx.fillText(label, target.x+target.w/2, target.y+target.h/2+8, target.w-32);
+  _arcadeText(label, x, y, play ? 4 : 3, secondary ? SCREEN_PAPER : SCREEN_INK, target.w-32);
 }
 
-// Доски и следы остаются по краям, под текстом нет подвижной фактуры.
 function _drawMenuRoom() {
-  const bg = ctx.createLinearGradient(0,0,0,WORLD.height);
-  bg.addColorStop(0,"#503245");
-  bg.addColorStop(.64,SCREEN_INK);
-  bg.addColorStop(1,"#251e30");
-  ctx.fillStyle = bg;
+  ctx.fillStyle = "#191832";
   ctx.fillRect(0,0,WORLD.width,WORLD.height);
-  ctx.save();
-  ctx.fillStyle = "#ffdeb60a";
-  for (let x=0; x<WORLD.width; x+=80) ctx.fillRect(x,0,2,520);
-  ctx.fillRect(0,517,WORLD.width,6);
-  for (let y=527; y<WORLD.height; y+=44) {
-    ctx.fillRect(0,y,WORLD.width,2);
-    for (let x=y%88*3; x<WORLD.width; x+=295) ctx.fillRect(x,y,2,44);
-  }
-  for (const [x,y,angle] of [[48,618,.7],[136,602,.84],[173,525,.9],[1020,513,2],[1080,569,2.4],[1160,581,2.1]]) {
-    ctx.save();
-    ctx.translate(x,y);
-    ctx.rotate(angle);
-    ctx.fillStyle = "#e6af8e30";
-    ctx.beginPath(); ctx.ellipse(0,7,13,10,0,0,Math.PI*2); ctx.fill();
-    for (const dx of [-15,-5,5,15]) {
-      ctx.beginPath(); ctx.ellipse(dx,Math.abs(dx)*.55-16,4,6,dx*.026,0,Math.PI*2); ctx.fill();
+  for (let i=0; i<92; i++) {
+    const x = i*137 % WORLD.width;
+    const y = i*97 % WORLD.height;
+    if (x > 92 && x < 1108 && y > 134) continue;
+    ctx.fillStyle = i%3 ? "#5d568b" : "#a09ad1";
+    ctx.fillRect(x, y, 3, 3);
+    if (i%7 === 0) {
+      ctx.fillRect(x-3, y, 9, 3);
+      ctx.fillRect(x, y-3, 3, 9);
     }
-    ctx.restore();
   }
-  // Небольшие парные следы когтей на обоях.
-  ctx.strokeStyle = "#ebb28744";
-  ctx.lineWidth = 4;
-  ctx.lineCap = "round";
-  for (const x of [165,1000]) for (let i=0; i<3; i++) {
-    ctx.beginPath(); ctx.moveTo(x+i*15,101+i*6); ctx.lineTo(x+i*15-16,145+i*3); ctx.stroke();
+  // Ночные окна по краям старого звёздного фона.
+  for (const [x, h] of [[0,132],[56,84],[100,48],[1048,64],[1104,116],[1160,160]]) {
+    ctx.fillStyle = "#100f26";
+    ctx.fillRect(x, 700-h, 56, h);
+    ctx.fillRect(x+8, 692-h, 24, 8);
+    for (let y=716-h; y<700; y+=24) {
+      for (let dx=8; dx<48; dx+=16) {
+        ctx.fillStyle = (x+y+dx)%7 === 0 ? "#a46b55" : "#38335e";
+        ctx.fillRect(x+dx, y, 8, 12);
+      }
+    }
   }
-  ctx.restore();
 }
 
 function drawStartScreen() {
   _drawMenuRoom();
   ctx.save();
   ctx.textAlign = "center";
-  _screenTitle("🐱 CAT POOP GAME", START_MENU_LAYOUT.titleY, 56);
-
-  setFont("bold 21px Arial"); ctx.fillStyle = SCREEN_PAPER;
-  ctx.fillText("Доведи кота до лотка — пока не поздно!", WORLD.width/2, START_MENU_LAYOUT.subtitleY);
+  const cx = WORLD.width/2;
+  const titleY = START_MENU_LAYOUT.titleY + (gameMode === "tutorial" ? 32 : 0);
+  _arcadeSprite(_ARCADE_CAT, cx-466, titleY+8, 6);
+  const gold = ctx.createLinearGradient(0,titleY-35,0,titleY+35);
+  gold.addColorStop(0, "#fff8bb");
+  gold.addColorStop(.42, "#ffda51");
+  gold.addColorStop(1, "#ff833b");
+  _arcadeText("CAT POOP GAME", cx, titleY, 10, gold, 770, 2);
+  _arcadeSprite(_ARCADE_POO, cx+460, titleY+4, 6);
 
   if (gameMode !== "tutorial") {
     const record = getRunRecord("endless", difficulty);
-    setFont("bold 17px Arial"); ctx.fillStyle = SCREEN_HONEY;
-    ctx.fillText("🏆 "+DIFF[difficulty].label+" · Рекорд "+record.highScore+
-      " · Лучший уровень "+record.bestLevel, WORLD.width/2, START_MENU_LAYOUT.recordY, 1000);
+    const y = START_MENU_LAYOUT.recordY;
+    _arcadeText("РЕКОРД", cx-242, y, 3, "#69e2eb");
+    _arcadeText(String(record.highScore).padStart(6,"0"), cx-100, y, 3, SCREEN_PAPER, 136);
+    _arcadeText("УРОВЕНЬ", cx+104, y, 3, "#69e2eb");
+    _arcadeText(String(record.bestLevel).padStart(2,"0"), cx+232, y, 3, SCREEN_PAPER, 94);
   }
 
-  setFont("16px Arial"); ctx.fillStyle = SCREEN_MUTED;
-  ctx.fillText("Поймано: "+stats.totalCaught+"  ·  Аварий: "+stats.totalAccidents+
-    "  ·  Выстрелов: "+stats.totalPoops+"  ·  Журнал: "+runProfile.unlocks.locations.length+"/6"+
-    "  ·  Достижения: "+runProfile.unlocks.achievements.length+"/"+ACHIEVEMENTS.length,
-    WORLD.width/2, START_MENU_LAYOUT.statsY, 1000);
-
-  setFont("bold 19px Arial"); ctx.fillStyle = SCREEN_HONEY;
-  ctx.fillText("←  РЕЖИМ  →", WORLD.width/2, START_MENU_LAYOUT.modeLabelY);
-
+  _arcadeText("◀ РЕЖИМ ▶", cx, START_MENU_LAYOUT.modeLabelY, 3, SCREEN_HONEY);
   const diffs = [
-    {key:"tutorial", label:"🎓 Обучение", desc:"3 постановочных экрана"},
-    {key:"normal", label:DIFF.normal.label, desc:"Плавная вкатка"},
-    {key:"chaos", label:DIFF.chaos.label, desc:"Быстро, жарко, агрессивно"},
+    {key:"tutorial", label:"🎓 Обучение", desc:"Три урока"},
+    {key:"normal", label:DIFF.normal.label, desc:"Хозяин со 2 уровня"},
+    {key:"chaos", label:DIFF.chaos.label, desc:"Хозяин с 1 уровня, всё быстрее"},
   ];
   diffs.forEach((d, i) => {
     const sel = gameMode === d.key;
@@ -547,15 +549,24 @@ function drawStartScreen() {
     ctx.fillText(d.desc, bx+bw/2, by+70, bw-32);
   });
 
-  _drawScreenButton(START_MENU_LAYOUT.play, "▶  ИГРАТЬ", { font:"bold 26px Arial" });
+  _drawScreenButton(START_MENU_LAYOUT.play, "ИГРАТЬ");
   if (!IS_MOBILE) {
-    setFont("17px Arial"); ctx.fillStyle = SCREEN_MUTED;
-    ctx.fillText("←/→ — режим  ·  Enter — играть", WORLD.width/2, START_MENU_LAYOUT.primaryHintY);
-    setFont("16px Arial"); ctx.fillStyle = SCREEN_MUTED;
-    ctx.fillText("1/2/3 — быстрый выбор  ·  M — "+(muted ? "🔇 выкл" : "🔊 вкл"),
-      WORLD.width/2, START_MENU_LAYOUT.secondaryHintY);
+    setFont("bold 17px Arial"); ctx.fillStyle = SCREEN_PAPER;
+    ctx.fillText("1 / 2 / 3  —  режим       Enter  —  играть       M  —  звук "+(muted ? "выкл" : "вкл"),
+      cx, START_MENU_LAYOUT.primaryHintY);
   }
 
+  const totals = [
+    ["ПОЙМАНО", stats.totalCaught], ["АВАРИЙ", stats.totalAccidents], ["ВЫСТРЕЛОВ", stats.totalPoops],
+    ["ЖУРНАЛ", runProfile.unlocks.locations.length+"/6"],
+    ["ДОСТИЖЕНИЯ", runProfile.unlocks.achievements.length+"/"+ACHIEVEMENTS.length],
+  ];
+  totals.forEach(([label, count], i) => {
+    const x = cx + (i-2)*168;
+    setFont("bold 16px Arial"); ctx.fillStyle = "#acacd6";
+    ctx.fillText(label, x, START_MENU_LAYOUT.statsY);
+    _arcadeText(String(count), x, START_MENU_LAYOUT.statsY+32, 3, "#69e2eb", 144);
+  });
   ctx.restore();
 }
 
@@ -596,7 +607,7 @@ function _drawActCompleteContent() {
   setFont("16px Arial"); ctx.fillStyle = SCREEN_MUTED;
   const numbers = currentHabitChoices.map((_, i) => i+1).join(" / ");
   const shortcut = currentHabitChoices.length === 1 ? "Enter или 1 — подтвердить"
-    : "← / → — выбрать  ·  Enter — подтвердить  ·  " + numbers + " — сразу";
+    : "◀ ▶ — выбрать  ·  Enter — подтвердить  ·  " + numbers + " — сразу";
   ctx.fillText(IS_MOBILE ? "Коснись карточки — привычка останется до конца забега" : shortcut, cx, 244);
 
   const habitTargets = getActHabitCardTargets(currentHabitChoices.length);
@@ -618,7 +629,7 @@ function _drawActCompleteContent() {
     setFont("16px Arial"); ctx.fillStyle = "#ffb59f";
     ctx.fillText("− "+tier.cost, x+cardW/2, y+162, cardW-32);
     ctx.fillStyle = selected ? SCREEN_HONEY : SCREEN_INK;
-    ctx.beginPath(); ctx.roundRect(x+68,y+179,cardW-136,30,16); ctx.fill();
+    ctx.fillRect(x+68,y+179,cardW-136,30);
     setFont("bold 16px Arial"); ctx.fillStyle = selected ? SCREEN_INK : SCREEN_HONEY;
     ctx.fillText(IS_MOBILE ? "ВЫБРАТЬ" : (i+1)+" — ВЫБРАТЬ", x+cardW/2, y+200);
   });
@@ -638,9 +649,7 @@ function _formatRunTime(ms) {
 function _drawVictoryContent() {
   const cx = WORLD.width/2;
   const finalReport = currentActReport;
-  _screenTitle("🎉 ЗАБЕГ ЗАВЕРШЁН!", 105, 58);
-  setFont("bold 23px Arial"); ctx.fillStyle = SCREEN_PAPER;
-  ctx.fillText("Кот пережил пять актов и покорил Дачу", cx, 145);
+  _screenTitle("ЗАБЕГ ЗАВЕРШЁН!", 105, 58);
 
   setFont("bold 24px Arial"); ctx.fillStyle = SCREEN_HONEY;
   ctx.fillText("СЧЁТ "+score+"   ·   ВРЕМЯ "+_formatRunTime(simulationTimeMs)+
@@ -667,8 +676,8 @@ function _drawVictoryContent() {
     ctx.fillText("🏆 ЛУЧШИЙ РЕЗУЛЬТАТ ЭТОГО ФОРМАТА", cx, IS_MOBILE ? 486 : 516);
   }
 
-  _drawScreenButton(SCREEN_UI_LAYOUT.replay, "↻ ПОВТОРИТЬ", { font:"bold 20px Arial" });
-  _drawScreenButton(SCREEN_UI_LAYOUT.menu, "↩ В МЕНЮ", { font:"bold 20px Arial" });
+  _drawScreenButton(SCREEN_UI_LAYOUT.replay, "ПОВТОРИТЬ");
+  _drawScreenButton(SCREEN_UI_LAYOUT.menu, "В МЕНЮ");
 }
 
 // ===== ОВЕРЛЕЙ КОНЦА =====
@@ -682,7 +691,7 @@ function drawOverlay() {
     ctx.restore();
   }
 
-  ctx.fillStyle = "rgba(32,19,34,0.82)"; ctx.fillRect(0,0,WORLD.width,WORLD.height);
+  ctx.fillStyle = "rgba(12,11,38,0.86)"; ctx.fillRect(0,0,WORLD.width,WORLD.height);
 
   ctx.save(); ctx.textAlign = "center";
   const cx = WORLD.width/2, cy = WORLD.height/2;
@@ -694,24 +703,22 @@ function drawOverlay() {
   }
 
   if (gameState === GameState.PAUSED) {
-    _screenTitle("⏸ ПАУЗА", cy - 70, 72);
+    _screenTitle("ПАУЗА", cy - 70, 72);
 
-    setFont("bold 28px Arial");
-    ctx.fillStyle = SCREEN_PAPER;
-    ctx.fillText(pauseReason === "manual" ? "Кот терпит. Пока что." : "Игра остановлена — фокус потерян.", cx, cy - 15);
+    if (pauseReason !== "manual") {
+      setFont("bold 24px Arial"); ctx.fillStyle = SCREEN_PAPER;
+      ctx.fillText("Окно игры потеряло фокус", cx, cy - 15);
+    }
 
     setFont("20px Arial");
     ctx.fillStyle = SCREEN_MUTED;
-    ctx.fillText("Срочность, хозяин, препятствия и таймеры заморожены", cx, cy + 25);
-    ctx.fillText(IS_MOBILE ? "Нажми ▶, чтобы продолжить" : "Enter / Esc / P — продолжить", cx, cy + 62);
+    if (!IS_MOBILE) ctx.fillText("Enter / Esc / P — продолжить", cx, cy + 44);
     if (isTutorialActive()) {
       const seen = getTutorialPauseLegend();
       setFont("16px Arial");
       ctx.fillStyle = SCREEN_MUTED;
       ctx.fillText(seen.length > 0 ? "Встречено: "+seen.join("  ·  ") : "Бонусы откроются на третьем экране", cx, cy + 98);
-      _drawScreenButton(SCREEN_UI_LAYOUT.pauseExitTutorial, "↩ В МЕНЮ", {
-        font:"bold 20px Arial",
-      });
+      _drawScreenButton(SCREEN_UI_LAYOUT.pauseExitTutorial, "В МЕНЮ");
     }
     _drawScreenButton(SCREEN_UI_LAYOUT.pauseResume, "▶ ПРОДОЛЖИТЬ");
     ctx.restore();
@@ -719,7 +726,7 @@ function drawOverlay() {
   }
 
   if (gameState === GameState.LIFE_LOST) {
-    const reason = lifeLostReason === "caught" ? "😾 Поймали!" : "💩 Авария!";
+    const reason = lifeLostReason === "caught" ? "ПОЙМАЛИ!" : "АВАРИЯ!";
     _screenTitle(reason, cy - 70, 64, "#ff997b");
 
     setFont("bold 36px Arial"); ctx.fillStyle = SCREEN_PAPER;
@@ -759,15 +766,13 @@ function drawOverlay() {
   }
 
   if (gameState === GameState.TUTORIAL_COMPLETE) {
-    _screenTitle("🎓 ОБУЧЕНИЕ ПРОЙДЕНО", cy-70, 56);
+    _screenTitle("ОБУЧЕНИЕ ПРОЙДЕНО", cy-70, 56);
     setFont("20px Arial"); ctx.fillStyle = SCREEN_MUTED;
     ctx.fillText("Основным режимом выбран "+DIFF.normal.label, cx, cy);
-    _drawScreenButton(SCREEN_UI_LAYOUT.tutorialContinue, "▶ ПРОДОЛЖИТЬ", {
-      font:"bold 24px Arial",
-    });
+    _drawScreenButton(SCREEN_UI_LAYOUT.tutorialContinue, "▶ ПРОДОЛЖИТЬ");
   } else {
     const accident = gameState === GameState.ACCIDENT;
-    const title = gameState === GameState.LOSE ? "ЗАБЕГ ОКОНЧЕН" : accident ? "💩 АВАРИЯ!" : "😾 ПОЙМАЛИ!";
+    const title = gameState === GameState.LOSE ? "ЗАБЕГ ОКОНЧЕН" : accident ? "АВАРИЯ!" : "ПОЙМАЛИ!";
     _screenTitle(title, cy-60, 64, "#ff997b");
 
     setFont("bold 24px Arial"); ctx.fillStyle = SCREEN_PAPER;
@@ -778,8 +783,8 @@ function drawOverlay() {
     setFont("16px monospace"); ctx.fillStyle = SCREEN_MUTED;
     ctx.fillText("Seed: "+globalSeed, cx, cy+104);
 
-    _drawScreenButton(SCREEN_UI_LAYOUT.replay, "↻ ПОВТОРИТЬ", { font:"bold 20px Arial" });
-    _drawScreenButton(SCREEN_UI_LAYOUT.menu, "↩ В МЕНЮ", { font:"bold 20px Arial" });
+    _drawScreenButton(SCREEN_UI_LAYOUT.replay, "ПОВТОРИТЬ");
+    _drawScreenButton(SCREEN_UI_LAYOUT.menu, "В МЕНЮ");
   }
 
   ctx.restore();

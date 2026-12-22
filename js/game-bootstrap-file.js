@@ -731,6 +731,6 @@ function installSessionTelemetryRuntime(target = globalThis, limits) {
   }
 
   loadClassicScript("js/game-event-handlers.js?v=1")
-    .then(() => loadClassicScript("js/game.js?v=29"))
+    .then(() => loadClassicScript("js/game.js?v=30"))
     .catch(error => console.error("[FILE BOOTSTRAP]", error));
 })(globalThis.__CPG_FILE_RUNTIME__, globalThis);

@@ -12,10 +12,10 @@ function _ensureBgCanvas() {
     _bgCanvas = document.createElement('canvas');
     _bgCtx = _bgCanvas.getContext('2d');
   }
-  if (_bgCanvas.width !== canvas.width || _bgCanvas.height !== canvas.height) {
-    _bgCanvas.width = canvas.width;
+  if (_bgCanvas.width !== worldPixelWidth() || _bgCanvas.height !== canvas.height) {
+    _bgCanvas.width = worldPixelWidth();
     _bgCanvas.height = canvas.height;
-    _bgCtx.setTransform(canvas.width / WORLD.width, 0, 0, canvas.height / WORLD.height, 0, 0);
+    _bgCtx.setTransform(worldPixelWidth() / WORLD.width, 0, 0, canvas.height / WORLD.height, 0, 0);
   }
 }
 

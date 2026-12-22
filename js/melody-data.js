@@ -2,10 +2,10 @@
 // MELODY DATA — original procedural themes by location
 // ==========================================
 //
-// Each note is [frequency, beatOffset, durationInEighths, volume, oscillator].
+// Each note is [frequency, beatOffset, durationInEighths, volume, oscillator, optionalActStep].
 // Themes use short, original motifs rather than quoted film/game melodies.
 // Panic mode reverses the active theme at +38%. The final pre-accident tier
-// accelerates it to +72%, clips sustained notes and adds sparse tritone cuts.
+// accelerates it to +72%, with a different break in each room.
 
 const _PRESSURE_SPEED = AUDIO_MIX.pressureSpeed;
 const _PANIC_SPEED = AUDIO_MIX.panicSpeed;
@@ -243,35 +243,116 @@ Object.keys(_LOCATION_MELODIES).forEach(function(key) {
   _LOCATION_IMMINENT_MELODIES[key] = _makeImminentTheme(_LOCATION_MELODIES[key]);
 });
 
-// У Зала тот же цикл и темп. Двойная затактовая сбивка в панике
-// сменяется короткой тишиной перед акцентом на последней стадии.
-function _hallRhythm(theme, imminent) {
-  const notes = [];
-  for (const note of theme.notes) {
-    const end = (Math.floor(note[1] / 8) + 1) * 8;
-    const duration = Math.min(note[2], end - note[1] - (imminent ? 0.75 : 0));
-    if (duration >= 0.08) notes.push([note[0], note[1], duration, ...note.slice(3)]);
-  }
-  for (let beat = 0; beat < theme.beats; beat += 8) {
-    const root = [36, 43, 41, 36][beat / 8];
-    if (imminent) {
-      _addSequence(notes, [root, root+12, root+19], beat, 0.25, 0.20, 0.051, "triangle");
+// Орнаменты в восьмых. В первой ступени сбивается ритм, во второй
+// появляется ответ, в третьей вся группа обрывается перед сильной долей.
+const _ROOM_RHYTHMS = {
+  hall(n, beat, index, mode) {
+    const root = [36, 43, 41, 36][index];
+    if (mode === "pressure") {
+      _addSequence(n, [55, 60], beat+6.75, 0.75, 0.32, 0.038, "triangle");
+    } else if (mode === "panic") {
+      _addSequence(n, [root+19, root+12], beat+6.5, 0.375, 0.20, 0.042, "square");
     } else {
-      _addSequence(notes, [root+19, root+12], beat+6.5, 0.375, 0.20, 0.042, "square");
+      _addSequence(n, [root, root+12, root+19], beat, 0.25, 0.20, 0.051, "triangle");
+      _addSequence(n, [root+31, root+31, root+24, root+19], beat+4.5, 0.375, 0.28, 0.040, "square");
     }
+  },
+
+  bathroom(n, beat, index, mode) {
+    const root = (mode === "pressure" ? [57,55,53,57,55,52] : [52,55,57,53,55,57])[index];
+    if (mode === "pressure") {
+      _addSequence(n, [root+7, root+12], beat+4+2/3, 2/3, 0.40, 0.044, "triangle");
+    } else {
+      const crest = mode === "imminent";
+      _addSequence(n, [root, root+7, root+12], beat, crest ? 1/3 : 2/3, 0.36, 0.052, "triangle");
+      _addSequence(n, [root+19, root+12, root+7], beat+3, crest ? 1/3 : 2/3, 0.40, 0.055, "sine");
+      if (crest) _addSequence(n, [root+12, root+19, root+24], beat+4.25, 1/3, 0.26, 0.038, "triangle");
+    }
+  },
+
+  kitchen(n, beat, index, mode) {
+    // Короткий деревянный форшлаг, затем посуда отвечает на слабую долю.
+    const key = index % 2 ? 74 : 72;
+    if (mode === "imminent") {
+      _addSequence(n, [key, key+12, key+7, key, key-1], beat, 1/3, 0.24, 0.060, "triangle");
+      _addChord(n, [key-12, key-5], beat+5.5, 0.28, 0.036, "square");
+    }
+    if (mode !== "pressure") _addSequence(n, [key+7, key+6], beat+2+2/3, 1/3, 0.22, 0.046, "square");
+    _addSequence(n, [key+4, key], beat+6+2/3, 1/3, 0.24, 0.056, "triangle");
+  },
+
+  street(n, beat, index, mode) {
+    const key = index % 2 ? 72 : 67;
+    if (mode === "pressure") {
+      _addSequence(n, [key-2, key-1], beat+6.75, 0.5, 0.28, 0.031, "square");
+    } else if (mode === "panic") {
+      _addSequence(n, [key, key+1, key+2, key+3], beat+2.25, 0.5, 0.30, 0.046, "triangle");
+      _addSequence(n, [key+12, key+11], beat+6, 0.375, 0.24, 0.034, "square");
+    } else {
+      _addSequence(n, [key, key+1, key+2, key+3, key+4, key+5], beat, 1/3, 0.24, 0.058, "triangle");
+      _addSequence(n, [key+12, key+11, key+10, key+9], beat+4.5, 0.25, 0.20, 0.037, "square");
+      _addChord(n, [key-12, key-5], beat+6, 0.32, 0.045, "sawtooth");
+    }
+  },
+
+  country(n, beat, index, mode) {
+    // Бас слышен с 1/5. Фузз и верхний ответ вступают только на 3/5 и 4/5.
+    if (mode === "pressure") {
+      _addSequence(n, [38, 40], beat+6.5, 0.75, 0.42, 0.054, "triangle");
+    } else {
+      _addSequence(n, [40, null, 52, 43, null, 45], beat, 0.5, 0.32, 0.046, "square");
+      _addSequence(n, index % 2 ? [67, 64, 62] : [64, 67, 69], beat+3.5, 0.5, 0.38, 0.038, "sawtooth", 3);
+      if (mode === "imminent") {
+        _addSequence(n, [40, 40, 52, 46, 40], beat+5, 0.375, 0.26, 0.064, "triangle");
+        _addSequence(n, [76, 79, 82], beat+5.75, 0.375, 0.32, 0.044, "sine", 4);
+      }
+    }
+  },
+
+  basement(n, beat, index, mode) {
+    // Двойной пульс подаёт голос из темноты. Ответ повторяет ре – ми♭ – фа♯.
+    const key = index % 2 ? 50 : 62;
+    _addSequence(n, [38, 38], beat, mode === "pressure" ? 0.875 : 0.5, 0.42, 0.064, "triangle");
+    if (mode !== "pressure") _addSequence(n, [key, key+1, key+4], beat+2.5, 0.5, 0.36, 0.037, "sawtooth");
+    if (mode === "imminent") {
+      _addSequence(n, [38, 39], beat+4, 0.375, 0.30, 0.058, "triangle");
+      _addSequence(n, [key+16, key+13, key+12], beat+5.25, 0.375, 0.30, 0.038, "square");
+    }
+  },
+};
+
+function _arrangeRhythm(theme, mode) {
+  const bar = theme.key === "bathroom" ? 6 : 8;
+  const notes = [];
+  if (mode === "imminent") {
+    const rest = theme.key === "basement" ? 1.5 : 0.75;
+    for (const note of _LOCATION_PANIC_MELODIES[theme.key].notes) {
+      const duration = Math.min(note[2], 0.58, bar - note[1] % bar - rest);
+      if (duration >= 0.08) notes.push([note[0], note[1], duration, note[3]*0.90, ...note.slice(4)]);
+    }
+  } else {
+    notes.push(...theme.notes);
+  }
+  for (let beat = 0; beat < theme.beats; beat += bar) {
+    _ROOM_RHYTHMS[theme.key](notes, beat, beat / bar, mode);
   }
   notes.sort((a, b) => a[1] - b[1] || a[0] - b[0]);
   return { ...theme, notes };
 }
 
-const _HALL_RHYTHMS = {
-  panic: _hallRhythm(_LOCATION_PANIC_MELODIES.hall, false),
-  imminent: _hallRhythm(_LOCATION_IMMINENT_MELODIES.hall, true),
-};
+const _RHYTHMS = {};
+for (const key of Object.keys(_LOCATION_MELODIES)) {
+  _RHYTHMS[key] = {
+    pressure: _arrangeRhythm(_LOCATION_PRESSURE_MELODIES[key], "pressure"),
+    panic: _arrangeRhythm(_LOCATION_PANIC_MELODIES[key], "panic"),
+    imminent: _arrangeRhythm(_LOCATION_IMMINENT_MELODIES[key], "imminent"),
+  };
+}
 
 function getLocationMelody(locationKey, mode) {
-  if (locationKey === "hall" && (mode === "panic" || mode === "imminent") &&
-      !(isQaMode() && gameOptions.get("music") === "classic")) return _HALL_RHYTHMS[mode];
+  const rhythms = _RHYTHMS[locationKey] || _RHYTHMS.hall;
+  if (Object.hasOwn(rhythms, mode) &&
+      !(isQaMode() && gameOptions.get("music") === "classic")) return rhythms[mode];
   const catalog = mode === "imminent"
     ? _LOCATION_IMMINENT_MELODIES
     : mode === "panic"

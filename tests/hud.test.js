@@ -2,7 +2,7 @@
 // hud.test.js — unified bottom HUD contracts
 // ==========================================
 
-import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 import { readFileSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
@@ -14,6 +14,9 @@ const ROOT = join(__dirname, '..');
 
 beforeAll(() => {
   loadGame();
+  const arcade = readFileSync(join(ROOT, 'js/renderer-arcade.js'), 'utf8');
+  vm.runInThisContext(arcade, { filename: 'js/renderer-arcade.js' });
+  vi.spyOn(globalThis, '_arcadeText');
   const code = readFileSync(join(ROOT, 'js/renderer-hud.js'), 'utf8');
   vm.runInThisContext(code, { filename: 'js/renderer-hud.js' });
 });
@@ -28,13 +31,14 @@ beforeEach(() => {
   currentLocation = locationThemes[0];
   currentLevelProgression = getLevelProgression(1);
   globalThis._now = 0;
+  _arcadeText.mockClear();
   ctxMock.fillText.mockClear();
   ctxMock.fillText.mockImplementation(() => {});
   ctxMock.setLineDash.mockClear();
 });
 
 function drawnLabels() {
-  return ctxMock.fillText.mock.calls.map(call => String(call[0]));
+  return [...ctxMock.fillText.mock.calls, ..._arcadeText.mock.calls].map(call => String(call[0]));
 }
 
 describe('unified bottom HUD', () => {
@@ -124,6 +128,8 @@ describe('unified bottom HUD', () => {
     ctxMock.roundRect.mockClear();
     drawMobileUI();
     const labels = ctxMock.fillText.mock.calls;
+    expect(labels.find(([text]) => text.includes('ХОЧЕТСЯ'))[1]).toBe(32);
+    expect(labels.find(([text]) => text === '0%')[1]).toBe(1168);
     const room = labels.find(([text]) => text.includes('Ванная'));
     const points = labels.find(([text]) => text.includes('СЧЁТ'));
     const chips = ctxMock.roundRect.mock.calls.filter(([, , w, h]) => w === 64 && h === 24);
@@ -174,13 +180,33 @@ describe('unified bottom HUD', () => {
 
 describe('run overlays', () => {
   it('keeps world labels out of the overlay text', () => {
+    ctxMock.translate.mockClear();
     drawLitterBox();
-    expect(drawnLabels()).toContain('🐾 Лоток');
+    expect(ctxMock.translate).toHaveBeenCalledTimes(2);
+    expect(drawnLabels()).toEqual([]);
     ctxMock.fillText.mockClear();
     setTestGameState('caught');
     locationRuleState.kitchenBlockedPulse = 10;
     drawLitterBox();
     drawLocationRuleBanner();
+    expect(drawnLabels()).toEqual([]);
+  });
+
+  it('replaces the two prints with a lock until the tutorial combo and clears them on arrival', () => {
+    tutorialState.active = true;
+    tutorialState.stage = 1;
+    tutorialState.comboDone = false;
+    ctxMock.translate.mockClear();
+    ctxMock.arc.mockClear();
+    drawLitterBox();
+    expect(ctxMock.arc).toHaveBeenCalled();
+    expect(ctxMock.translate).not.toHaveBeenCalled();
+    tutorialState.comboDone = true;
+    drawLitterBox();
+    expect(ctxMock.translate).toHaveBeenCalledTimes(2);
+    isPooping = true;
+    drawLitterBox();
+    expect(ctxMock.translate).toHaveBeenCalledTimes(2);
     expect(drawnLabels()).toEqual([]);
   });
 
@@ -205,7 +231,7 @@ describe('run overlays', () => {
     expect(labels).toContain('2 — ВЫБРАТЬ');
     expect(labels).toContain('3 — ВЫБРАТЬ');
     expect(labels).toContain('УРОВЕНЬ I / V');
-    expect(labels).toContain('← / → — выбрать  ·  Enter — подтвердить  ·  1 / 2 / 3 — сразу');
+    expect(labels).toContain('◀ ▶ — выбрать  ·  Enter — подтвердить  ·  1 / 2 / 3 — сразу');
   });
 
   it('does not present neutral grade points as shot accuracy', () => {
@@ -250,11 +276,11 @@ describe('run overlays', () => {
     drawOverlay();
     const labels = drawnLabels();
 
-    expect(labels).toContain('🎉 ЗАБЕГ ЗАВЕРШЁН!');
+    expect(labels).toContain('ЗАБЕГ ЗАВЕРШЁН!');
     expect(labels).toContain('🎁 НАГРАДЫ ПЕРВОГО КРУГА ОТКРЫТЫ');
     expect(labels).toContain('Ранги актов: A  ·  S  ·  B  ·  A  ·  S');
-    expect(labels).toContain('↻ ПОВТОРИТЬ');
-    expect(labels).toContain('↩ В МЕНЮ');
+    expect(labels).toContain('ПОВТОРИТЬ');
+    expect(labels).toContain('В МЕНЮ');
     expect(labels).not.toContain('⇩ ЭКСПОРТ JSON');
   });
 
@@ -264,6 +290,7 @@ describe('run overlays', () => {
     expect(drawnLabels()).toContain('▶ ПРОДОЛЖИТЬ');
 
     ctxMock.fillText.mockClear();
+    _arcadeText.mockClear();
     setTestGameState('lifeLost');
     lifeLostReason = 'caught';
     lifeLostTimer = 120;
@@ -273,8 +300,8 @@ describe('run overlays', () => {
     ctxMock.fillText.mockClear();
     setTestGameState('caught');
     drawOverlay();
-    expect(drawnLabels()).toContain('↻ ПОВТОРИТЬ');
-    expect(drawnLabels()).toContain('↩ В МЕНЮ');
+    expect(drawnLabels()).toContain('ПОВТОРИТЬ');
+    expect(drawnLabels()).toContain('В МЕНЮ');
     expect(drawnLabels()).not.toContain('⇩ ЭКСПОРТ JSON');
   });
 
@@ -302,7 +329,7 @@ describe('run overlays', () => {
     const labels = drawnLabels();
 
     expect(labels).toContain('▶ ПРОДОЛЖИТЬ');
-    expect(labels).toContain('↩ В МЕНЮ');
+    expect(labels).toContain('В МЕНЮ');
     expect(SCREEN_UI_LAYOUT.pauseExitTutorial.y -
       (SCREEN_UI_LAYOUT.pauseResume.y + SCREEN_UI_LAYOUT.pauseResume.h)).toBeGreaterThanOrEqual(16);
   });
@@ -316,10 +343,16 @@ describe('start screen', () => {
       _now = time;
       drawStartScreen();
     }
-    const buttons = ctxMock.fillText.mock.calls.filter(([text]) => text === '▶  ИГРАТЬ');
+    const buttons = _arcadeText.mock.calls.filter(([text]) => text === 'ИГРАТЬ');
     expect(buttons).toHaveLength(3);
-    expect(buttons.every(([, x, y]) => x === 600 && y === 480)).toBe(true);
+    expect(buttons.every(([, x, y]) => x === 600 && y === 470)).toBe(true);
     expect(ctxMock.scale).not.toHaveBeenCalled();
+  });
+
+  it('renders large imported records without an unknown glyph crash', () => {
+    const record = getRunRecord('endless', 'normal');
+    record.highScore = 1e21;
+    expect(() => drawStartScreen()).not.toThrow();
   });
 
   it('uses selection borders without blue dashed focus rings', () => {
@@ -327,7 +360,7 @@ describe('start screen', () => {
     drawStartScreen();
 
     expect(ctxMock.setLineDash).not.toHaveBeenCalled();
-    expect(drawnLabels()).toContain('←  РЕЖИМ  →');
+    expect(drawnLabels()).toContain('◀ РЕЖИМ ▶');
   });
 
   it('keeps tutorial selected with one direct Play action', () => {
@@ -337,8 +370,8 @@ describe('start screen', () => {
     const labels = drawnLabels();
 
     expect(labels).toContain('🎓 Обучение');
-    expect(labels).toContain('▶  ИГРАТЬ');
-    expect(labels).toContain('←  РЕЖИМ  →');
+    expect(labels).toContain('ИГРАТЬ');
+    expect(labels).toContain('◀ РЕЖИМ ▶');
   });
 
   it('does not show format, cosmetic or mouse/down-arrow selectors', () => {
@@ -346,6 +379,9 @@ describe('start screen', () => {
     drawStartScreen();
     const labels = drawnLabels().join(' | ');
 
+    expect(labels).not.toMatch(/[←→]|Доведи кота|пока не поздно/i);
+    expect(labels).toContain('CAT POOP GAME');
+    expect(labels).toContain('РЕКОРД');
     expect(labels).not.toContain('ФОРМАТ ЗАБЕГА');
     expect(labels).not.toContain('КАМПАНИЯ');
     expect(labels).not.toContain('мышь');
@@ -359,7 +395,6 @@ describe('start screen', () => {
   it('uses an 8px vertical rhythm with distinct selection and action groups', () => {
     const anchors = [
       START_MENU_LAYOUT.titleY,
-      START_MENU_LAYOUT.subtitleY,
       START_MENU_LAYOUT.recordY,
       START_MENU_LAYOUT.statsY,
       START_MENU_LAYOUT.modeLabelY,
@@ -368,7 +403,6 @@ describe('start screen', () => {
       START_MENU_LAYOUT.play.y,
       START_MENU_LAYOUT.play.h,
       START_MENU_LAYOUT.primaryHintY,
-      START_MENU_LAYOUT.secondaryHintY,
     ];
     for (const value of anchors) expect(value % 8, `vertical anchor ${value}`).toBe(0);
 
@@ -378,6 +412,6 @@ describe('start screen', () => {
     expect(START_MENU_LAYOUT.play.h).toBeGreaterThanOrEqual(44);
     expect(START_MENU_LAYOUT.primaryHintY -
       (START_MENU_LAYOUT.play.y + START_MENU_LAYOUT.play.h)).toBeGreaterThanOrEqual(48);
-    expect(START_MENU_LAYOUT.secondaryHintY - START_MENU_LAYOUT.primaryHintY).toBe(40);
+    expect(START_MENU_LAYOUT.statsY - START_MENU_LAYOUT.primaryHintY).toBeGreaterThanOrEqual(40);
   });
 });

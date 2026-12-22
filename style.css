@@ -4,8 +4,8 @@
   position: fixed;
   inset: 0;
   z-index: 9999;
-  background: #302331;
-  color: #fff1ce;
+  background: #181832;
+  color: #fff6cb;
   flex-direction: column;
   justify-content: center;
   align-items: center;
@@ -38,7 +38,7 @@
 
 body {
   margin: 0;
-  background: #201921;
+  background: #0c0b21;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -55,7 +55,7 @@ body {
 
 canvas {
   background: #f5f5f5;
-  outline: 2px solid #49303a;
+  outline: 2px solid #383865;
   display: block;
   width: min(1200px, 100vw, calc(100vh * 12 / 7));
   width: min(1200px, 100vw, calc(100dvh * 12 / 7));
@@ -71,4 +71,15 @@ canvas {
     outline: none;
     box-shadow: none;
   }
+}
+
+/* 1200×700 и две боковые полосы не уже 156 единиц каждая. */
+canvas.touch {
+  width: min(1680px, 100vw, 240vh);
+  width: min(1680px, 100vw, 240dvh);
+  height: min(700px, 100vh, calc(100vw * 700 / 1512));
+  height: min(700px, 100dvh, calc(100vw * 700 / 1512));
+  background: #0c0b21;
+  outline: none;
+  box-shadow: none;
 }

@@ -394,7 +394,7 @@ function _prepareObstaclesTo(bctx) {
       _drawObstacleTo(bctx, ob, ob === clue, alternate);
     } else if (!_movingSprites.has(ob)) {
       const sprite = document.createElement("canvas");
-      sprite.width = Math.ceil(ob.width * canvas.width / WORLD.width);
+      sprite.width = Math.ceil(ob.width * worldPixelWidth() / WORLD.width);
       sprite.height = Math.ceil(ob.height * canvas.height / WORLD.height);
       const spriteCtx = sprite.getContext("2d");
       spriteCtx.scale(sprite.width / ob.width, sprite.height / ob.height);
