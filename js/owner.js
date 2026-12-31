@@ -624,7 +624,8 @@ const owner = {
     const visualSize = FEEDBACK.ownerVisualSize;
     const visualHalf=visualSize/2+3;
     const centerX=clamp(this.x+this.width/2+wobbleX,visualHalf,WORLD.width-visualHalf);
-    const centerY=clamp(this.y+this.height/2+wobbleY,getPlayBounds().top+visualHalf,getPlayBounds().bottom-visualHalf);
+    const inset = NEW_YEAR_ENABLED ? newYearTopInset(centerX, this.y) : 0;
+    const centerY=clamp(this.y+this.height/2+wobbleY,getPlayBounds().top+visualHalf+inset,getPlayBounds().bottom-visualHalf);
     const anticipation = clamp(this.anticipateTimer/10,0,1);
     const impact = this.hitReactStage >= 3 ? getFeedbackImpactRatio() : 0;
     let scaleX = 1 + anticipation*0.14 + impact*0.17;
@@ -647,6 +648,7 @@ const owner = {
     drawCollageSprite(masterImage,centerX,centerY,visualSize,{
       scaleX,scaleY,rotation,
       overlay:(size) => {
+        if (NEW_YEAR_ENABLED) drawNewYearHat("owner", size);
         if (this.facePoops.length===0) return;
         for (const sp of this.facePoops) {
           ctx.save(); ctx.translate(sp.rx,-size*0.16+sp.ry); ctx.rotate(sp.rot); ctx.scale(sp.scale,sp.scale);
@@ -681,7 +683,8 @@ const owner = {
     // ===== ЗНАК НАД ГОЛОВОЙ =====
     const cx = this.x + this.width / 2;
     const bounce = Math.sin(_now / 180) * 3;
-    const cy = this.y < 42 ? this.y + this.height + 38 : this.y - 10;
+    const clearance = NEW_YEAR_ENABLED ? 14 : 0;
+    const cy = this.y < 42 + clearance + inset ? this.y + this.height + 38 + inset : this.y - 10 - clearance;
     let signal = "";
     let signalColor = "#fff";
     if (catnipTimer > 0 || yarnFreezeTimer > 0) signal = "😵";

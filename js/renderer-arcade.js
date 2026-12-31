@@ -79,6 +79,16 @@ const _ARCADE_CAT = [
   "      OOOOOO       ",
 ];
 
+const _ARCADE_HAT = [
+  "   rrrr       ",
+  "  rrdrrhr     ",
+  " rr drrrhr    ",
+  " WW drrrrrr   ",
+  "WWWsdrrrrrrr  ",
+  " ss  WWWWWWWW ",
+  "     sWWWWWWs ",
+];
+
 const _ARCADE_POO = [
   "     a      a   ",
   "    a      a    ",
@@ -102,6 +112,7 @@ function _arcadeSprite(rows, cx, cy, size) {
   const palette = {
     Y:"#ffcf4f", O:"#e78a35", W:"#fff7d9", K:"#21152f", P:"#ff8282", b:"#54ecfa",
     R:"#b25b37", D:"#753450", H:"#ffae52", a:"#9386bc",
+    r:"#ff3c4d", h:"#ff8e72", d:"#ae2148", s:"#bdddf4",
   };
   const x = cx - rows[0].length*size/2;
   const y = cy - rows.length*size/2;

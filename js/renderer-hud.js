@@ -510,11 +510,13 @@ function _drawMenuRoom() {
 
 function drawStartScreen() {
   _drawMenuRoom();
+  if (NEW_YEAR_ENABLED) drawNewYearScreen();
   ctx.save();
   ctx.textAlign = "center";
   const cx = WORLD.width/2;
-  const titleY = START_MENU_LAYOUT.titleY + (gameMode === "tutorial" ? 32 : 0);
+  const titleY = START_MENU_LAYOUT.titleY + (gameMode === "tutorial" ? 32 : NEW_YEAR_ENABLED ? 12 : 0);
   _arcadeSprite(_ARCADE_CAT, cx-466, titleY+8, 6);
+  if (NEW_YEAR_ENABLED) _arcadeSprite(_ARCADE_HAT, cx-481, titleY-37, 6);
   const gold = ctx.createLinearGradient(0,titleY-35,0,titleY+35);
   gold.addColorStop(0, "#fff8bb");
   gold.addColorStop(.42, "#ffda51");
@@ -691,6 +693,7 @@ function drawOverlay() {
   }
 
   ctx.fillStyle = "rgba(12,11,38,0.86)"; ctx.fillRect(0,0,WORLD.width,WORLD.height);
+  if (NEW_YEAR_ENABLED) drawNewYearScreen();
 
   ctx.save(); ctx.textAlign = "center";
   const cx = WORLD.width/2, cy = WORLD.height/2;

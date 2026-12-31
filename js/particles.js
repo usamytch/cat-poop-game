@@ -158,9 +158,22 @@ function drawComboPopups() {
     ctx.shadowBlur = 8;
     const width = ctx.measureText(p.text).width;
     // Оставляем место для значка реакции над персонажем.
-    const y = Math.max(p.y-36, 40);
+    const minY = 40;
+    const y = Math.max(p.y-36, minY);
     let x = clamp(p.x-width/2, 12, WORLD.width-width-12);
-    if (label && rectsOverlap(label, { x, y:y-22, width, height:28 }, 16)) {
+    // У верхней стены над колпаком уже нет места для надписи и значка реакции.
+    if (NEW_YEAR_ENABLED && y === minY) {
+      const head = actor => ({ x:actor.x-8, y:actor.y-48, width:52, height:88 });
+      const reserved = [head(player)];
+      if (owner.active) reserved.push(head(owner));
+      if (label) reserved.push(label);
+      const fits = left => left >= 12 && left+width <= WORLD.width-12 &&
+        !reserved.some(r => rectsOverlap(r, { x:left, y:y-22, width, height:28 }, 16));
+      if (!fits(x)) {
+        const sides = reserved.flatMap(r => [r.x-width-16, r.x+r.width+16]);
+        x = sides.filter(fits).sort((a,b) => Math.abs(a-x)-Math.abs(b-x))[0] ?? x;
+      }
+    } else if (label && rectsOverlap(label, { x, y:y-22, width, height:28 }, 16)) {
       x = label.x + label.width/2 < WORLD.width/2 ? label.x+label.width+16 : label.x-width-16;
     }
     ctx.fillText(p.text, x+width/2, y);

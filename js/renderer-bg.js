@@ -29,6 +29,7 @@ function rebuildBgLayer() {
 
 function _drawStaticSceneTo(bctx) {
   _drawBgTo(bctx);
+  if (NEW_YEAR_ENABLED) drawNewYearRoom(bctx);
   // Обычный декор рисуется ДО стен (под кирпичами)
   _drawDecorTo(bctx, false);
   _prepareObstaclesTo(bctx);

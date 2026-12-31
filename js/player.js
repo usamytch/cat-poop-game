@@ -27,7 +27,8 @@ const player = {
     const visualSize = FEEDBACK.playerVisualSize;
     const visualHalf=visualSize/2+3;
     const cx = clamp(this.x+this.size/2+sx,visualHalf,WORLD.width-visualHalf);
-    const cy = clamp(this.y+this.size/2+sy,getPlayBounds().top+visualHalf,getPlayBounds().bottom-visualHalf);
+    const inset = NEW_YEAR_ENABLED ? newYearTopInset(cx, this.y) : 0;
+    const cy = clamp(this.y+this.size/2+sy,getPlayBounds().top+visualHalf+inset,getPlayBounds().bottom-visualHalf);
     const gait = Math.sin(_now * 0.018) * this.visualMotion;
     let scaleX = 1 + gait * 0.055;
     let scaleY = 1 - gait * 0.045;
@@ -42,6 +43,7 @@ const player = {
     drawCollageSprite(catImage, cx, cy, visualSize, {
       scaleX, scaleY, rotation,
       overlay: function(size) {
+        if (NEW_YEAR_ENABLED) drawNewYearHat("cat", size);
         if (basementMode === "") return;
         const blinking = Math.sin(_now * 0.0018) > 0.96;
         if (blinking) return;
@@ -59,7 +61,8 @@ const player = {
     });
     // Бонус-иконки над котом
     let iconX = cx - visualSize/2;
-    const iconY = cy < 56 ? cy + visualSize/2 + 14 : cy - visualSize/2 - 14;
+    const clearance = NEW_YEAR_ENABLED ? 12 : 0;
+    const iconY = cy < 56 + clearance + inset ? cy + visualSize/2 + 14 : cy - visualSize/2 - 14 - clearance;
     if (speedBoostTimer > 0) { drawEmoji("🐟", iconX+9,iconY,18); iconX+=22; }
     if (yarnFreezeTimer > 0) drawEmoji("🧶",iconX+9,iconY,18);
   },

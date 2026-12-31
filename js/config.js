@@ -2,6 +2,9 @@
 // CONFIG — constants, themes, catalog
 // ==========================================
 
+// false — убрать колпаки, гирлянды и снег со всех экранов.
+const NEW_YEAR_ENABLED = true;
+
 // ===== ОПРЕДЕЛЕНИЕ УСТРОЙСТВА =====
 const gameOptions = new URLSearchParams(window.location?.search || "");
 const FORCE_TOUCH_QA = gameOptions.get("touch") === "1";
